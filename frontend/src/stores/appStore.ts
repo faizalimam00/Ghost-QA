@@ -1,0 +1,39 @@
+import { create } from 'zustand';
+import type { ThemeMode } from '../theme/theme';
+import type { User } from '../types/api';
+
+interface AppState {
+  user: User | null;
+  authChecked: boolean;
+  themeMode: ThemeMode;
+  pendingUrl: string;
+  setUser: (user: User | null) => void;
+  setAuthChecked: (checked: boolean) => void;
+  toggleTheme: () => void;
+  setPendingUrl: (url: string) => void;
+}
+
+const savedTheme = (localStorage.getItem('ghostqa_theme') as ThemeMode | null) || 'dark';
+
+export const useAppStore = create<AppState>((set) => ({
+  user: null,
+  authChecked: false,
+  themeMode: savedTheme,
+  pendingUrl: localStorage.getItem('ghostqa_pending_url') || '',
+  setUser: (user) => set({ user }),
+  setAuthChecked: (authChecked) => set({ authChecked }),
+  toggleTheme: () =>
+    set((state) => {
+      const next: ThemeMode = state.themeMode === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('ghostqa_theme', next);
+      return { themeMode: next };
+    }),
+  setPendingUrl: (pendingUrl) => {
+    if (pendingUrl) {
+      localStorage.setItem('ghostqa_pending_url', pendingUrl);
+    } else {
+      localStorage.removeItem('ghostqa_pending_url');
+    }
+    set({ pendingUrl });
+  },
+}));

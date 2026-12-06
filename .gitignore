@@ -1,0 +1,50 @@
+# Docs: ignore all markdown except README.md
+*.md
+!README.md
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+.dev_fernet.key
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+secrets/
+secrets.*
+credentials.json
+*credentials*.json
+service-account*.json
+.secrets
+.npmrc
+.pypirc
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Storage & artifacts
+storage/
+
+# Python
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Vite
+frontend/node_modules/
+node_modules/
+frontend/dist/
+
+# Logs
+*.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

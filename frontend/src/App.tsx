@@ -1,0 +1,131 @@
+import { Component, Suspense, lazy, useEffect, useMemo } from 'react';
+import { Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from './layouts/AppLayout';
+import { LoginPage, RegisterPage } from './pages/AuthPages';
+import { LandingPage } from './pages/LandingPage';
+import { apiRequest } from './services/api';
+import { useAppStore } from './stores/appStore';
+import { createGhostTheme } from './theme/theme';
+import type { User } from './types/api';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const ProjectDetailPage = lazy(() => import('./pages/ProjectDetailPage').then((m) => ({ default: m.ProjectDetailPage })));
+const ScansListPage = lazy(() => import('./pages/ScansListPage').then((m) => ({ default: m.ScansListPage })));
+const ScanDetailPage = lazy(() => import('./pages/ScanDetailPage').then((m) => ({ default: m.ScanDetailPage })));
+const TestingLabPage = lazy(() => import('./pages/TestingLabPage').then((m) => ({ default: m.TestingLabPage })));
+const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
+const DocsPage = lazy(() => import('./pages/DocsPage').then((m) => ({ default: m.DocsPage })));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+class AppErrorBoundary extends Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 4, textAlign: 'center' }}>
+          <Box>
+            <Typography variant="h5" sx={{ mb: 1 }}>
+              Something rendered unexpectedly
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Reload the application to recover your workspace state.
+            </Typography>
+            <Button variant="contained" onClick={() => window.location.reload()}>
+              Reload GhostQA
+            </Button>
+          </Box>
+        </Box>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, authChecked } = useAppStore();
+  if (!authChecked) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+function RouteFallback() {
+  return (
+    <Box sx={{ p: 4 }}>
+      <LinearProgress />
+    </Box>
+  );
+}
+
+export function App() {
+  const { themeMode, setUser, setAuthChecked } = useAppStore();
+  const theme = useMemo(() => createGhostTheme(themeMode), [themeMode]);
+
+  useEffect(() => {
+    apiRequest<{ authenticated: boolean; user: User | null }>('/api/v1/auth/session')
+      .then((res) => setUser(res.user))
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecked(true));
+  }, [setUser, setAuthChecked]);
+
+  return (
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <MotionConfig reducedMotion="user">
+            <BrowserRouter>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/docs" element={<DocsPage standalone />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route
+                    path="/app"
+                    element={
+                      <ProtectedRoute>
+                        <AppLayout />
+                      </ProtectedRoute>
+                    }
+                  >
+                    <Route index element={<DashboardPage />} />
+                    <Route path="projects" element={<ProjectsPage />} />
+                    <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+                    <Route path="scans" element={<ScansListPage />} />
+                    <Route path="scans/:scanId" element={<ScanDetailPage />} />
+                    <Route path="lab" element={<TestingLabPage />} />
+                    <Route path="docs" element={<DocsPage />} />
+                    <Route path="settings/ai" element={<AISettingsPage />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </MotionConfig>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
+  );
+}
+
+export default App;

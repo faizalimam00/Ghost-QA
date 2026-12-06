@@ -1,0 +1,15 @@
+[Unit]
+Description=GhostQA Playwright Browser Worker
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=ghostqa
+WorkingDirectory=/opt/ghostqa/backend
+EnvironmentFile=/opt/ghostqa/.env
+ExecStart=/opt/ghostqa/backend/.venv/bin/python app/workers/worker.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
