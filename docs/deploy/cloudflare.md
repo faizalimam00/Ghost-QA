@@ -8,7 +8,7 @@ The GitHub-connected Cloudflare Pages project builds `frontend` and deploys `dis
 - Persistent projects and scan history.
 - Bounded public HTTPS HTML audits using HTMLRewriter, same-origin link discovery, SEO metadata and discovery-file inspection. A quick scan audits one page; a deep scan audits up to five.
 - JSON and HTML export, rescans, robots.txt and llms.txt draft generation.
-- Public source-HTML audit only. No JavaScript execution, visual QA, screenshot capture, browser lab performance, authenticated journeys, external AI keys or PDF export. No quality score is fabricated.
+- Public source-HTML audit only. The separate ghostqa-render Worker renders on-demand desktop screenshots through Browser Run. It allows only same-origin GET requests via request interception. JPEGs are owner-scoped, capped at 10 MB per owner, inaccessible at four days and purged by a five-minute cron. HTML checks do not execute JavaScript. Browser lab performance, authenticated journeys, external AI keys and PDF exports are unavailable. No quality score is fabricated.
 
 ## Configuration
 

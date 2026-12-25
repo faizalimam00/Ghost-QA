@@ -35,3 +35,23 @@ test('health, authentication, isolation, scan admission, CSRF',async()=>{
  assert.equal((await req('/auth/logout','POST',undefined,token)).status,200);
  assert.equal((await req('/projects','GET',undefined,token)).status,401);
 });
+test('private screenshot access, expiry and account quota', async()=>{
+ const login=async email=>(await (await req('/auth/login','POST',{email,password:email==='a@example.com'?'long-password-123':'long-password-456'})).json());
+ const a=await login('a@example.com'),b=await login('b@example.com');
+ const {readFileSync}=await import('node:fs');
+ const insert=readFileSync('../renderer/index.js','utf8').match(/\x60(INSERT OR IGNORE INTO captures[\s\S]*?)\x60/)[1];
+ const add=(id,user,n,expires=Date.now()+60000)=>{
+ sqlite.prepare('INSERT INTO scans VALUES(?,?,?,?,?)').run(id,user,'p','2026',JSON.stringify({id,status:'completed',config:{}}));
+ return sqlite.prepare(insert).run(id,user,expires,new Uint8Array(n),id,user,user,Date.now(),n).changes;
+ };
+ assert.equal(add('s1',a.user.id,100),1);
+ assert.equal(add('s2',a.user.id,9999900),1);
+ assert.equal(add('s3',a.user.id,1),0);
+ assert.equal(add('s4',b.user.id,150),1);
+ assert.equal((await req('/scans/s1/capture','GET',undefined,b.access_token)).status,404);
+ assert.equal((await req('/scans/s1/capture','GET',undefined,a.access_token)).status,200);
+ sqlite.prepare('UPDATE captures SET expires=0 WHERE scan=?').run('s1');
+ assert.equal((await req('/scans/s1/capture','GET',undefined,a.access_token)).status,404);
+ assert.equal((await req('/scans/s4/capture','DELETE',undefined,b.access_token)).status,200);
+ assert.equal((await req('/scans/s4/capture','GET',undefined,b.access_token)).status,404);
+});
