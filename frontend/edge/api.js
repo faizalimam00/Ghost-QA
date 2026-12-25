@@ -6,6 +6,7 @@ const schema=[
  'CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,data TEXT NOT NULL)',
  'CREATE INDEX IF NOT EXISTS projects_owner ON projects(user_id)',
  'CREATE TABLE IF NOT EXISTS scans(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,project_id TEXT NOT NULL,created_at TEXT NOT NULL,data TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS captures (scan TEXT PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE, owner TEXT NOT NULL, expires INTEGER NOT NULL, jpeg BLOB NOT NULL)',
  'CREATE INDEX IF NOT EXISTS scans_owner ON scans(user_id,created_at)',
  'CREATE INDEX IF NOT EXISTS scans_project ON scans(project_id,user_id)',
  'CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL)',
@@ -54,6 +55,7 @@ export async function handle(request,env,context){
  try{
   if(!u.pathname.startsWith('/api/v1/'))return error('Endpoint not found',404);
   await initialize(db);
+  const capabilities={http_audit:true,browser_rendering:!!env.RENDERER,authenticated_scans:false,ai_providers:false};
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const authorization=request.headers.get('Authorization')||'';
   const bearer=authorization.startsWith('Bearer ')?authorization.slice(7):'';
@@ -160,7 +162,28 @@ export async function handle(request,env,context){
   if(scanMatch){
     const [,id,sub]=scanMatch,s=await ownedScan(id);if(!s)return error('Scan not found.',404);
     if(s.status==='running'&&Date.now()-Date.parse(s.created_at)>90000){s.status='failed';s.error_message='Audit timed out; try again.';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}
-    if(!sub&&method==='GET')return json({scan:s});
+    if(sub==='capture'&&method==='POST'){
+      if(!env.RENDERER||s.status!=='completed')return error('A completed audit and renderer are required.',409);
+      await limit('capture:'+owner,8,86400000);
+      await limit('capture-global',28,86400000);
+      const response=await env.RENDERER.fetch('https://renderer.internal/capture',{method:'POST',body:JSON.stringify({id,owner})});
+      return json(await response.json(),response.status);
+    }
+    if(sub==='capture'&&method==='GET'){
+      const shot=await first('SELECT jpeg FROM captures WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      if(!shot)return error('Capture unavailable or expired.',404);
+      return new Response(new Uint8Array(shot.jpeg),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    }
+    if(sub==='capture'&&method==='DELETE'){
+      await run('DELETE FROM captures WHERE scan=? AND owner=?',id,owner);
+      return json({ok:true});
+    }
+    if(!sub&&method==='GET'){
+      const shot=await first('SELECT expires,length(jpeg) bytes FROM captures WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      const usage=await first('SELECT COALESCE(SUM(length(jpeg)),0) bytes FROM captures WHERE owner=? AND expires>?',owner,Date.now());
+      s.config={...s.config,renderer:!!env.RENDERER,storage:usage.bytes,capture:shot||null};
+      return json({scan:s});
+    }
     if(!sub&&method==='DELETE'){await run('DELETE FROM scans WHERE id=? AND user_id=?',id,owner);return json({ok:true});}
     if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
     if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id},s);

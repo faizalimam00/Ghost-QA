@@ -1,73 +1,51 @@
-import { useState, lazy, Suspense } from 'react';
-import { Box, Button, Container, Grid, Stack, TextField, Typography, Paper } from '@mui/material';
-import { ArrowRight, CheckCircle2, Code2, Globe, Search, ScanLine, Gauge, ShieldCheck, Workflow } from 'lucide-react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { GhostLogo } from '../components/GhostLogo';
-import { useAppStore } from '../stores/appStore';
-
-const SiteGraph = lazy(() => import('../components/SiteGraph'));
-const capabilities = [
-  { icon: ScanLine, title: 'Visual QA', detail: 'Find overflow, overlapping controls and broken layouts across desktop and mobile.' },
-  { icon: Search, title: 'Search readiness', detail: 'Inspect rendered metadata, headings, canonical URLs and indexing directives.' },
-  { icon: Gauge, title: 'Performance', detail: 'Measure browser lab timings and accessibility, with evidence per route.' },
-  { icon: Code2, title: 'AI-ready repairs', detail: 'Turn real findings into actionable prompts for your coding assistant.' },
-  { icon: Globe, title: 'Site discovery', detail: 'Discover internal routes and prepare robots.txt and llms.txt drafts.' },
-  { icon: Workflow, title: 'Regression checks', detail: 'Rescan after changes and compare before-and-after screenshots.' },
-];
-export function LandingPage() {
-  const navigate = useNavigate();
-  const { user, setPendingUrl, htmlAudit } = useAppStore();
-  const [url, setUrl] = useState('');
-  return <Box sx={{ bgcolor: 'background.paper', minHeight: '100dvh' }}>
-    <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 10, bgcolor: 'background.paper', borderBottom: '1px solid', borderColor: 'divider' }}>
-      <Container maxWidth="lg"><Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ minHeight: 70 }} spacing={1}>
-        <Box component={RouterLink} to="/" sx={{ textDecoration: 'none' }}><GhostLogo /></Box>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ display: { xs: 'none', md: 'flex' } }}>
-          <Button href="#capabilities" color="inherit">Product</Button><Button href="#workflow" color="inherit">Workflow</Button>
-          <Button component={RouterLink} to="/docs" color="inherit">Documentation</Button>
-          <Button component={RouterLink} to="/api-reference" color="inherit">API</Button>
-        </Stack>
-        <Stack direction="row" spacing={1}><Button component={RouterLink} to="/docs" sx={{ display: { xs: 'inline-flex', md: 'none' } }}>Docs</Button>
-          {!user && <Button component={RouterLink} to="/login" color="inherit" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>Sign in</Button>}
-          <Button component={RouterLink} to={user ? '/app' : '/register'} variant="contained">{user ? 'Workspace' : 'Get started'}</Button>
-        </Stack>
-      </Stack></Container>
-    </Box>
-    <Container maxWidth="lg">
-      <Grid container spacing={{ xs: 4, md: 7 }} alignItems="center" sx={{ py: { xs: 7, md: 11 } }}>
-        <Grid item xs={12} md={6}>
-          <Typography variant="body2" color="primary.main" fontWeight={650} sx={{ mb: 2 }}>Website quality assurance for modern builders</Typography>
-          <Typography component="h1" sx={{ fontSize: { xs: '2.8rem', sm: '3.6rem', lg: '4.05rem' }, lineHeight: 1.07, fontWeight: 720, letterSpacing: '-.055em', mb: 2.5 }}>Build fast. Ship with confidence.</Typography>
-          <Typography color="text.secondary" sx={{ fontSize: '1.12rem', lineHeight: 1.7, maxWidth: 510, mb: 4 }}>{htmlAudit ? "Audit public website HTML, check search readiness, and generate crawler discovery files." : "Find what is broken, understand why, and give your coding agent a precise fix. Test the website your customers actually see."}</Typography>
-          <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={1} onSubmit={e => { e.preventDefault(); setPendingUrl(url.trim()); navigate(user ? '/app?newScan=1' : '/register'); }}>
-            <TextField required fullWidth label="Website URL" placeholder="yourwebsite.com" value={url} onChange={e => setUrl(e.target.value)} />
-            <Button type="submit" variant="contained" endIcon={<ArrowRight size={17}/>} sx={{ whiteSpace: 'nowrap', px: 2.5 }}>Start scan</Button>
-          </Stack>
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: 'block' }}>No source code required. Test websites you own or have permission to audit.</Typography>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ overflow: 'hidden', borderRadius: 2, bgcolor: '#F7F9FC' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}><Stack direction="row" spacing={1} alignItems="center"><Globe size={17}/><Typography fontWeight={650} variant="body2">Website discovery</Typography></Stack><Typography variant="caption" color="text.secondary">Illustrative map</Typography></Stack>
-            <Suspense fallback={<Box sx={{ height: 290, display: 'grid', placeItems: 'center' }}>Loading site map…</Box>}><SiteGraph /></Suspense>
-            <Stack direction="row" justifyContent="space-between" sx={{ px: 2.5, py: 2, borderTop: '1px solid', borderColor: 'divider' }}><Typography variant="body2" color="text.secondary">Discover routes → inspect → repair</Typography><Typography variant="body2" fontWeight={600}>QA + SEO</Typography></Stack>
-          </Paper>
-        </Grid>
-      </Grid>
-      <Box id="capabilities" sx={{ borderTop: '1px solid', borderColor: 'divider', py: { xs: 5, md: 8 }, scrollMarginTop: 90 }}>
-        <Typography variant="h3" sx={{ mb: 1 }}>{htmlAudit ? "Public website and SEO audits." : "A complete pre-launch review."}</Typography>
-        <Typography color="text.secondary" sx={{ mb: 4 }}>One workspace for the checks that matter before going live.</Typography>
-        <Grid container spacing={0} sx={{ borderTop: '1px solid', borderLeft: '1px solid', borderColor: 'divider' }}>
-          {(htmlAudit ? [{icon:Search,title:"Search readiness",detail:"Inspect HTML titles, descriptions, headings, canonical URLs and indexing directives."},{icon:Globe,title:"Site discovery",detail:"Discover internal links and draft robots.txt and llms.txt."},{icon:Gauge,title:"HTTP diagnostics",detail:"Check response status and review public discovery files."}] : capabilities).map(({ icon: Icon, title, detail }) => <Grid item xs={12} sm={6} md={4} key={title} sx={{ p: 3, borderRight: '1px solid', borderBottom: '1px solid', borderColor: 'divider' }}>
-            <Box sx={{ color: 'primary.main', mb: 2 }}><Icon size={25} strokeWidth={1.6}/></Box><Typography variant="h6" sx={{ mb: 1 }}>{title}</Typography><Typography color="text.secondary" variant="body2" lineHeight={1.65}>{detail}</Typography>
-          </Grid>)}
-        </Grid>
-      </Box>
-      <Box id="workflow" sx={{ py: { xs: 5, md: 8 }, scrollMarginTop: 90 }}>
-        <Grid container spacing={4}><Grid item xs={12} md={5}><Typography variant="h3" sx={{ mb: 2 }}>From a URL to a fix.</Typography><Typography color="text.secondary" lineHeight={1.7}>Designed for builders shipping with Cursor, Claude Code, Codex, Lovable and other development tools.</Typography></Grid>
-        <Grid item xs={12} md={7}><Stack spacing={2}>{[['Run a scan','Choose a quick check or deep crawl of public links.'],['Review evidence','Review HTML metadata, indexing directives and discovery files.'],['Repair and verify','Download discovery files and rescan your site after fixes.']].map(([title, detail]) => <Stack key={title} direction="row" spacing={2} alignItems="flex-start"><Box sx={{ color: 'primary.main', mt: .3 }}><CheckCircle2 size={24}/></Box><Box><Typography variant="h6">{title}</Typography><Typography color="text.secondary" variant="body2">{detail}</Typography></Box></Stack>)}</Stack></Grid></Grid>
-      </Box>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center" justifyContent="space-between" sx={{ py: 4, borderTop: '1px solid', borderColor: 'divider' }}><Stack direction="row" alignItems="center" spacing={1}><ShieldCheck size={21}/><Typography variant="body2" color="text.secondary">Authorized, evidence-based testing.</Typography></Stack><Button component={RouterLink} to={user ? '/app' : '/register'} variant="contained" endIcon={<ArrowRight size={17}/>}>Open your workspace</Button></Stack>
-    </Container>
-    <Box component="footer" sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'background.default' }}><Container maxWidth="lg"><Stack direction={{ xs: 'column', sm: 'row' }} alignItems="center" justifyContent="space-between" spacing={2} sx={{ py: 3 }}><GhostLogo/><Stack direction="row" spacing={1}><Button component={RouterLink} to="/docs">Documentation</Button><Button component={RouterLink} to="/api-reference">API reference</Button><Button component={RouterLink} to="/login">Sign in</Button></Stack></Stack></Container></Box>
-  </Box>;
+import {useLayoutEffect,useRef,useState,lazy,Suspense} from 'react';
+import {Button} from '@mui/material';
+import {ArrowUpRight,ArrowRight,Globe,RotateCcw,ScanLine,FileText,Camera} from 'lucide-react';
+import {Link,useNavigate} from 'react-router-dom';
+import {gsap} from 'gsap';
+import {ScrollTrigger} from 'gsap/ScrollTrigger';
+import {useAppStore} from '../stores/appStore';
+import './studio.css';
+gsap.registerPlugin(ScrollTrigger);
+const Sculpture=lazy(()=>import('../components/Sculpture'));
+const mark=<span className="word"><i><ScanLine size={23}/></i>GhostQA</span>;
+export function LandingPage(){
+ const root=useRef<HTMLDivElement>(null),nav=useNavigate();
+ const {user,setPendingUrl}=useAppStore();
+ const [url,setUrl]=useState(''),[replay,play]=useState(0);
+ useLayoutEffect(()=>{
+ const mm=gsap.matchMedia();
+ mm.add('(prefers-reduced-motion: no-preference)',()=>{
+ const ctx=gsap.context(()=>{
+ gsap.from('.rise',{y:22,opacity:0,stagger:.09,duration:.72,ease:'power3.out'});
+ gsap.to('.mast',{scrollTrigger:{trigger:'.intro',start:'top top',end:'+=160',scrub:true},height:64,backgroundColor:'rgba(250,250,247,.96)'});
+ gsap.utils.toArray<HTMLElement>('.reveal').forEach(el=>gsap.from(el,{y:48,opacity:0,duration:.8,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 94%',once:true}}));
+ gsap.from('.last .go',{scale:.78,scrollTrigger:{trigger:'.last',start:'top 90%',end:'center 60%',scrub:.5}});
+ },root);
+ return ()=>ctx.revert();
+ });return ()=>mm.revert();
+ },[]);
+ useLayoutEffect(()=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=gsap.context(()=>{
+ const t=gsap.timeline({defaults:{ease:'power3.inOut',duration:1.15}});
+ t.fromTo('.sample',{rotationY:-18,rotationX:12,rotationZ:-6},{rotationY:-8,rotationX:4,rotationZ:2},.8)
+ .from('.chart',{xPercent:-24,yPercent:38,rotation:9},.95).from('.mini',{xPercent:25,yPercent:-53,rotation:-15},1.05)
+ .from('.sample h3',{xPercent:30,yPercent:78},1).from('.good',{opacity:0,scale:.7},1.8)
+ .to('.bad',{opacity:0,y:-14,duration:.35},1.32);
+ },root);return ()=>c.revert();
+ },[replay]);
+ return <div className="studio" ref={root}>
+ <header className="mast"><div className="wrap"><Link to="/">{mark}</Link><nav><a href="#tools">Product</a><Link to="/docs">Docs</Link><Link to="/api-reference">API reference</Link></nav><div className="actions">{!user&&<Link to="/login">Sign in</Link>}<Button className="go" component={Link} to={user?'/app':'/register'}>{user?'Workspace':'Get started'} <ArrowUpRight size={17}/></Button></div></div></header>
+ <main><section className="wrap intro"><div className="copy"><div className="rise eyebrow">Website QA &amp; SEO</div><h1 className="rise">Catch it<br/>before <em>they</em><br/><em>do.</em></h1>
+ <p className="rise">Check your site’s search visibility, capture the page in a browser, and turn findings into fixes for your coding agent.</p>
+ <form className="rise" onSubmit={e=>{e.preventDefault();if(!url.trim())return;setPendingUrl(url.trim());nav(user?'/app':'/register')}}><Globe size={20}/><input aria-label="Website URL" placeholder="yourwebsite.com" required value={url} onChange={e=>setUrl(e.target.value)}/><Button type="submit" className="go">Start audit <ArrowRight size={18}/></Button></form>
+ <small className="rise">For public HTTPS sites you have permission to test.</small></div>
+ <div className="stage"><div className="sample"><div className="chrome"><b>● ● ●</b> &nbsp; &nbsp; &nbsp; studio.example</div><div className="inside"><strong>✳ &nbsp;Forma</strong><h3>Weekly overview</h3><div className="chart"><small>Visitors</small><h2>24,806</h2><div className="bars">{[22,36,30,57,44,67,62,93,79,100,91,98].map((n,i)=><i key={i} style={{height:n+'%'}}/>)}</div></div>
+ <div className="mini"><small>Traffic</small><div/><small>Direct · Search</small></div></div></div>
+ <span className="bad">Layout overlap</span><span className="good">✓ &nbsp; Aligned</span>
+ <button className="replay" onClick={()=>play(v=>v+1)}><RotateCcw size={14}/> Replay layout demo</button></div></section>
+ <section className="wrap tools reveal" id="tools"><div className="eyebrow">From URL to report</div><h2>What’s on the page?</h2><div className="cols">{[[Globe,'Search readiness','Review eight checks per page, from HTTP status to headings, canonicals and image alt attributes.'],[Camera,'Browser capture','Save a private desktop screenshot from a completed audit. Captures expire after four days.'],[FileText,'Files for launch','Draft robots.txt and llms.txt, then copy a repair prompt with the evidence from your report.']].map(([Icon,title,desc]:any)=><article key={title}><Icon size={32} strokeWidth={1.5}/><h3>{title}</h3><p>{desc}</p></article>)}</div></section>
+ <section className="wrap voices reveal"><div className="eyebrow">Illustrative testimonials · Sample copy</div><div className="cols">{['“I could see which pages were missing titles before I sent the site to my client.”','“The screenshot gave our designer and developer a shared starting point.”','“I pasted the SEO findings into my coding agent and knew what to check next.”'].map((q,i)=><blockquote key={q}>{q}<small>{['Freelance developer','Design studio','Solo founder'][i]} · Example</small></blockquote>)}</div></section>
+ <footer className="last"><Suspense fallback={null}><Sculpture/></Suspense><div className="wrap"><h2>Ready to ship?</h2><Button className="go" component={Link} to={user?'/app':'/register'}>Audit your website <ArrowUpRight size={19}/></Button><div className="base">{mark}<Link to="/docs">Documentation</Link><Link to="/api-reference">API reference</Link></div></div></footer></main></div>
 }

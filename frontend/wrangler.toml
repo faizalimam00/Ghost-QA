@@ -6,3 +6,7 @@ compatibility_date = "2026-12-01"
 binding = "GHOSTQA_DB"
 database_name = "ghostqa-production"
 database_id = "9d963215-5c3b-4370-8631-7492a1d2dce8"
+
+[[services]]
+binding = "RENDERER"
+service = "ghostqa-render"

@@ -85,7 +85,7 @@ export function App() {
 
   useEffect(() => {
     apiRequest<{ authenticated: boolean; user: User | null; capabilities?: { http_audit?: boolean; browser_rendering?: boolean } }>('/api/v1/auth/session')
-      .then((res) => { setApiUnavailable(false); setHtmlAudit(!!res.capabilities?.http_audit && !res.capabilities?.browser_rendering); setUser(res.user); })
+      .then((res) => { setApiUnavailable(false); setHtmlAudit(!!res.capabilities?.http_audit); setUser(res.user); })
       .catch(() => { setApiUnavailable(true); setUser(null); })
       .finally(() => setAuthChecked(true));
   }, [setUser, setAuthChecked, setHtmlAudit]);
@@ -96,7 +96,6 @@ export function App() {
         <ThemeProvider theme={theme}>
           <CssBaseline />
           {apiUnavailable && <Alert severity="warning" role="status" sx={{ borderRadius: 0 }}>The scanning service is currently unavailable. You can review public documentation, but sign-in and live scans require a connected API.</Alert>}
-          {htmlAudit && <Alert severity="info" role="status" sx={{ borderRadius: 0 }}>Cloudflare edition: public HTML and SEO audits are available. Browser rendering, screenshots, AI connections and authenticated journeys are not enabled yet.</Alert>}
           <MotionConfig reducedMotion="user">
             <BrowserRouter>
               <Suspense fallback={<RouteFallback />}>

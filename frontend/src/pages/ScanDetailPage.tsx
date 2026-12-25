@@ -58,6 +58,18 @@ const ASSISTANTS = [
   { id: 'windsurf', label: 'Windsurf' },
 ];
 
+function CapturePanel({scan}:{scan:ScanDetail}){
+ const client=useQueryClient();
+ const shot=scan.config.capture as {expires:number;bytes:number}|null;
+ const action=useMutation({mutationFn:()=>apiRequest('/api/v1/scans/'+scan.id+'/capture',{method:shot?'DELETE':'POST'}),onSuccess:()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})});
+ return <Box sx={{mb:4,p:3,border:'1px solid',borderColor:'divider',borderRadius:3}}>
+ <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" gap={2}><Box><Typography variant="h6">Browser screenshot</Typography>
+ <Typography variant="body2" color="text.secondary">Desktop · 1280 × 800 · JPEG · {(Number(scan.config.storage)/1000000).toFixed(2)} / 10 MB used</Typography>
+ <Typography variant="caption">{shot?'Expires '+new Date(shot.expires).toLocaleString():'Private to your account for four days. Third-party content may be missing.'}</Typography></Box>
+ <Button disabled={action.isPending} onClick={()=>action.mutate()} variant="outlined">{action.isPending?'Working…':shot?'Delete screenshot':'Capture screenshot'}</Button></Stack>
+ {action.isError&&<Alert severity="error">{action.error.message}</Alert>}
+ {shot&&<Box sx={{mt:2}}><AuthenticatedScreenshot key={shot.expires} imageUrl={'/api/v1/scans/'+scan.id+'/capture'} alt={'Browser preview of '+scan.target_url}/></Box>}</Box>
+}
 export function ScanDetailPage() {
   const { scanId } = useParams<{ scanId: string }>();
   const navigate = useNavigate();
@@ -462,6 +474,7 @@ export function ScanDetailPage() {
       </Box>
 
       {/* TAB 0: 3-PANEL VISUAL ISSUE INSPECTOR */}
+      {isHtmlAudit && !!scan.config.renderer && scan.status==='completed' && <CapturePanel scan={scan}/>}
       {(isHtmlAudit || tab === 3) && <SeoReport scan={scan} />}
       {!isHtmlAudit && tab === 0 && (
         <Grid container spacing={2}>
