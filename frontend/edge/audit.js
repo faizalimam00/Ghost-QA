@@ -1,0 +1,92 @@
+// Bounded public HTTPS HTML audit. No browser automation or JavaScript execution.
+export function normalizeTarget(input) {
+  const raw=String(input||'').trim();
+  const u=new URL(raw.includes('://')?raw:'https://'+raw);
+  if(u.protocol!=='https:' || u.username || u.password || u.port || u.hostname.length>253 ||
+    !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/i.test(u.hostname) ||
+    /(?:^|\.)(localhost|local|internal|test|invalid|onion|example)$/i.test(u.hostname)) throw new Error('Enter a public HTTPS website hostname (no IP addresses or custom ports).');
+  u.hash=''; if(u.href.length>1800) throw new Error('URL is too long.');
+  return u;
+}
+function publicIPv4(ip) {
+  const nums=ip.split('.').map(Number);
+  if(nums.length!==4 || nums.some(x=>!Number.isInteger(x)||x<0||x>255))return false;
+  const [a,b,c]=nums;
+  return !(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&(b===168||b===0||b===88&&c===99)||a===100&&b>=64&&b<=127||a===198&&(b===18||b===19||b===51&&c===100)||a===203&&b===0&&c===113);
+}
+export async function checkPublicHost(host) {
+  // Reject private/non-routable answers. Cloudflare fetch also enforces its own network restrictions.
+  for(const type of ['A','AAAA']){
+    const res=await fetch('https://cloudflare-dns.com/dns-query?name='+encodeURIComponent(host)+'&type='+type,{headers:{accept:'application/dns-json'},signal:AbortSignal.timeout(3500)});
+    if(!res.ok) throw new Error('DNS verification unavailable.');
+    const data=await res.json();
+    if(data.Status!==0) throw new Error('Website DNS could not be verified.');
+    const answers=(data.Answer||[]).filter(a=>a.type===(type==='A'?1:28));
+    if(type==='A'&&!answers.length) throw new Error('Website needs a public IPv4 address.');
+    if(answers.some(a=>type==='A'?!publicIPv4(a.data):!/^[23][0-9a-f]{3}:/i.test(a.data)||/^2001:(?:db8|0):/i.test(a.data))) throw new Error('Non-public DNS answer rejected.');
+  }
+}
+async function boundedText(response,limit=512*1024) {
+  if(!response.body)return '';
+  const reader=response.body.getReader(); const dec=new TextDecoder(); let size=0,text='';
+  try {while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw new Error('HTML exceeds audit size limit.');text+=dec.decode(value,{stream:true});}return text+dec.decode();}
+  finally{await reader.cancel().catch(()=>{});}
+}
+async function requestPublic(url,{accept='text/html',redirects=2}={}) {
+  let u=normalizeTarget(url),origin=u.origin;
+  for(let i=0;i<=redirects;i++){
+    // No cookies, authorization, arbitrary ports, or cross-origin redirects.
+    const started=Date.now();
+    const res=await fetch(u.href,{redirect:'manual',headers:{accept,'User-Agent':'GhostQA-PublicAudit/1.0'},signal:AbortSignal.timeout(4500)});
+    if(res.status>=300&&res.status<400&&res.headers.get('location')){
+      const next=normalizeTarget(new URL(res.headers.get('location'),u).href);
+      await res.body?.cancel(); if(next.origin!==origin)throw new Error('Redirected to another hostname; scan its final HTTPS URL directly.');u=next;continue;
+    }
+    return {res,url:u.href,ttfb:Date.now()-started};
+  }
+  throw new Error('Too many redirects.');
+}
+export function seoChecks(m,status,header=''){
+  const robots=(m.robots+' '+header).trim(); const make=(name,pass,evidence,recommendation)=>({name,status:pass?'pass':'review',evidence:String(evidence).slice(0,1000),recommendation});
+  return {metadata:m,checks:[
+    make('HTTP status',status>=200&&status<300,status,'Ensure public pages return a successful HTTP status.'),
+    make('Page title',!!m.title,m.title||'Missing','Add a unique descriptive title.'),
+    make('Meta description',!!m.description,m.description||'Missing','Add a concise accurate description.'),
+    make('Primary heading',m.h1_count===1,m.h1_count+' H1 elements','Use one clear primary heading.'),
+    make('Canonical URL',!!m.canonical,m.canonical||'Not declared','Review the canonical URL.'),
+    make('Indexing directive',!/(?:^|[\s,:])(?:noindex|none)(?:$|[\s,])/i.test(robots),robots||'No explicit restriction','Review unintended noindex directives.'),
+    make('Language',!!m.language,m.language||'Missing','Set the document language.'),
+    make('Image alt attributes',m.missing_alt===0,m.missing_alt+' missing','Add meaningful alt text or empty alt for decorative images.'),
+  ]};
+}
+async function inspect(url,depth) {
+  const {res,url:finalUrl,ttfb}=await requestPublic(url);
+  const type=res.headers.get('content-type')||'';
+  const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0};
+  const links=new Map(); const root=new URL(finalUrl);
+  if(!/text\/html|application\/xhtml\+xml/i.test(type)){await res.body?.cancel();throw new Error('Target did not return HTML.');}
+  const html=await boundedText(res);
+  await new HTMLRewriter()
+    .on('html',{element(e){m.language=(e.getAttribute('lang')||'').slice(0,40);}})
+    .on('title',{text(t){m.title=(m.title+t.text).slice(0,500);}})
+    .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
+    .on('link[rel]',{element(e){if((e.getAttribute('rel')||'').split(/\s+/).includes('canonical'))try{m.canonical=new URL(e.getAttribute('href'),root).href.slice(0,1024);}catch{}}})
+    .on('h1',{element(){m.h1_count++;}})
+    .on('img',{element(e){if(!e.hasAttribute('alt'))m.missing_alt++;}})
+    .on('script[type="application/ld+json"]',{element(){m.structured_data_count++;}})
+    .on('a[href]',{element(e){if(links.size>=100)return;try{const u=new URL(e.getAttribute('href'),root);u.hash='';if(u.origin===root.origin&&!u.search&&u.href!==root.href&&u.href.length<=1800&&!/\.(pdf|zip|png|jpg|jpeg|svg|webp|mp4|css|js|xml|txt)$/i.test(u.pathname)&&!/(?:^|\/)(logout|signout|delete|remove|admin|account|checkout|cart|api|auth)(?:\/|$)/i.test(u.pathname))links.set(u.href,{url:u.href,text:'',source:'link'});}catch{}}})
+    .transform(new Response(html,{headers:{'content-type':'text/html'}})).text();
+  m.title=m.title.trim();m.description=m.description.trim();
+  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
+}
+export async function auditSite(target,maxPages,excluded=[]) {
+  const root=normalizeTarget(target); await checkPublicHost(root.hostname);
+  const first=await inspect(root.href,0); const pages=[first]; const visited=new Set([first.url]);const errors=[];
+  const paths=first.internal_links.filter(l=>!excluded.some(x=>new URL(l.url).pathname.startsWith(x))).slice(0,maxPages-1);
+  const rest=await Promise.allSettled(paths.map(l=>inspect(l.url,1)));
+  for(const r of rest){if(r.status==='fulfilled'&&!visited.has(r.value.url)){visited.add(r.value.url);pages.push(r.value);}else if(r.status==='rejected')errors.push('A discovered page could not be audited.');}
+  first.dom_summary.seo.discovery_files=await Promise.all(['/robots.txt','/llms.txt','/sitemap.xml'].map(async path=>{
+    try{const {res}=await requestPublic(root.origin+path,{accept:'text/plain,application/xml,text/xml',redirects:0});const mime=(res.headers.get('content-type')||'').split(';')[0];await res.body?.cancel();return {path,status:res.status,content_type:mime,available:res.status===200&&(path.endsWith('.xml')?/xml/.test(mime):/^text\/(plain|markdown)$/.test(mime))};}catch{return {path,status:null,available:false};}
+  }));
+  return {pages,discovered:1+first.internal_links.length,errors};
+}

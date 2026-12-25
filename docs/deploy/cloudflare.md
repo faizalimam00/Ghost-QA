@@ -1,34 +1,23 @@
-# Cloudflare Pages and API Worker deployment
+# GhostQA Cloudflare edition
 
-GhostQA's Vite frontend can run on Pages. The Pages Function under frontend/functions/api is a Cloudflare Worker that securely proxies same-origin API calls, including streaming scan events and session cookies, to a configured HTTPS API origin. It does not run Python or Chromium.
+The GitHub-connected Cloudflare Pages project builds `frontend` and deploys `dist` plus its API Pages Function. The API runs in the Cloudflare Workers runtime using D1 (`GHOSTQA_DB`). No Flask server, VPS, API origin or PostgreSQL is required for this edition.
 
-## Prerequisites
+## Features
 
-- Deploy the existing Flask API and separate Playwright worker on a Linux host with persistent screenshot storage and PostgreSQL. Use the systemd/nginx examples in this directory, install the Python requirements and Playwright Chromium, and run Alembic migrations.
-- Use a TLS-enabled public API origin. Restrict internal network egress at the worker host; application-level SSRF validation alone cannot guarantee protection against DNS rebinding.
-- Set FLASK_ENV=production, strong distinct SECRET_KEY/JWT_SECRET_KEY, valid ENCRYPTION_KEY, COOKIE_SECURE=true, ALLOW_LOCAL_TESTING=false, FRONTEND_ORIGIN to the Pages URL, and DATABASE_URL. Do not expose secrets in Git or Vite environment variables.
-- Configure production rate limits at the edge and isolate scanner workers from other services. The current process-local rate limiter does not share limits across Gunicorn processes.
-- Set GHOSTQA_API_ORIGIN as an environment variable in the Pages project to the backend's HTTPS origin (no path).
+- User accounts, password hashing (PBKDF2), hashed session storage, same-origin CSRF checks and per-owner authorization.
+- Persistent projects and scan history.
+- Bounded public HTTPS HTML audits using HTMLRewriter, same-origin link discovery, SEO metadata and discovery-file inspection. A quick scan audits one page; a deep scan audits up to five.
+- JSON and HTML export, rescans, robots.txt and llms.txt draft generation.
+- Public source-HTML audit only. No JavaScript execution, visual QA, screenshot capture, browser lab performance, authenticated journeys, external AI keys or PDF export. No quality score is fabricated.
 
-## Pages
+## Configuration
 
-Connect this GitHub repository to the intended Cloudflare account. Set root directory to frontend, build command to npm ci && npm run build, build output to dist. Deploy the review branch as a preview first. No root-level catch-all can replace the API Worker. Alternatively run from frontend:
+The project's `frontend/wrangler.toml` binds the provisioned `ghostqa-production` D1 database. The initial schema is created idempotently by the Worker. Deploy main via GitHub automatic deployments. For a different Cloudflare account, create a new D1 database and replace the binding ID before deployment. Do not share production D1 with untrusted preview deployments.
 
-```sh
-npm ci
-npm run build
-npx wrangler login
-npx wrangler pages project create ghostqa
-npx wrangler pages deploy dist --project-name ghostqa
-```
+The original Flask backend remains in the repository for browser-based QA. A complete native migration needs a separate Browser Run Worker with an isolated browser, verified target ownership/egress policy, durable queues, artifact storage, and a real browser test suite. Do not represent HTML inspection as rendered QA.
 
-Choose the intended account when logging in. Do not deploy to another account. Configure the API origin in Pages Settings before testing.
+## Tests and release gate
 
-## Release gate
+`cd frontend && node --test edge/test.mjs && npm ci && npm run build`
 
-- Open /, /docs and /api-reference on the preview URL; check mobile navigation.
-- GET /api/v1/health must succeed; a missing backend intentionally returns HTTP 503.
-- Register and sign in with a test account, create an authorized public scan, verify events and screenshots, review SEO evidence and export a report.
-- Verify user isolation, authentication, scan cancellation, and regression comparison. Monitor queue latency and enforce quotas before exposing production to paying clients.
-
-Cloudflare Workers cannot directly host the existing Flask + subprocess-based Playwright architecture. A fully Cloudflare-native scanner would require a separate implementation using Browser Rendering and a durable job/data architecture (e.g. Queues, D1, R2); it is not provided by this proxy.
+Check /api/v1/health, a fresh test account, a permission-confirmed public site scan, the SEO report, and logout. The local unit tests use SQLite as a D1 interface substitute; live tests are mandatory. Set account-level anti-abuse rules, email verification, password reset and monitoring before accepting paying customers. Public scans are quota-limited and reject IP literals, private DNS answers and cross-origin redirects. DNS checks do not guarantee protection against rebinding; use a verified-host and isolated egress design for higher-risk use.

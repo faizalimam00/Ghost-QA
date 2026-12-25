@@ -1,0 +1,176 @@
+import {auditSite,normalizeTarget} from './audit.js';
+const schema=[
+ 'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires)',
+ 'CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,data TEXT NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS projects_owner ON projects(user_id)',
+ 'CREATE TABLE IF NOT EXISTS scans(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,project_id TEXT NOT NULL,created_at TEXT NOT NULL,data TEXT NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS scans_owner ON scans(user_id,created_at)',
+ 'CREATE INDEX IF NOT EXISTS scans_project ON scans(project_id,user_id)',
+ 'CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS limits_expiry ON limits(expires)'
+];
+let initialized;
+const now=()=>new Date().toISOString();
+const uuid=()=>crypto.randomUUID();
+const rand=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const hash=async x=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)));
+async function passwordHash(password,salt){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},key,256));
+}
+function constantEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
+const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store',...headers}});
+const error=(message,status=400)=>json({error:message},status);
+const cookie=(req,key)=>req.headers.get('Cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';
+const publicUser=u=>({id:u.id,email:u.email,name:u.name,role:'user',created_at:u.created_at});
+const scanSummary=s=>{const {devices,config,score_breakdown,summary,performance_summary,limitations,journey_plan,journey_results,pages,screenshots,issues,events,...rest}=s;return rest;};
+const parse=row=>row?JSON.parse(row.data):null;
+const defaults=[{name:'Desktop',width:1440,height:900,is_mobile:false},{name:'Mobile',width:390,height:844,is_mobile:true}];
+const capabilities={http_audit:true,browser_rendering:false,authenticated_scans:false,ai_providers:false};
+function fail(message,status=400){throw Object.assign(new Error(message),{status});}
+async function body(req){
+ if(!req.headers.get('content-type')?.includes('application/json'))fail('JSON request required.',415);
+ const reader=req.body?.getReader();if(!reader)fail('Request body required.');
+ const dec=new TextDecoder();let length=0,str='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>32768)fail('Request too large.',413);str+=dec.decode(value,{stream:true});}str+=dec.decode();}
+ finally{await reader.cancel().catch(()=>{});}
+ let data;try{data=JSON.parse(str);}catch{fail('Invalid JSON.');}if(!data||typeof data!=='object'||Array.isArray(data))fail('JSON object required.');return data;
+}
+const text=(value,max=500)=>typeof value==='string'?value.trim().slice(0,max):'';
+function target(input){try{return normalizeTarget(input);}catch(e){fail(e instanceof TypeError?'Enter a valid HTTPS website URL.':e.message);}}
+function projectData(b,base,id=uuid()){return {id,name:text(b.name,100)||base.hostname,base_url:base.origin,description:text(b.description,1000),default_devices:defaults,custom_viewports:[],excluded_paths:[],ignored_regions:[],auth_profile:null,latest_scan:null,created_at:now(),updated_at:now()};}
+async function initialize(db){if(!initialized)initialized=db.batch(schema.map(s=>db.prepare(s))).catch(e=>{initialized=null;throw e;});await initialized;}
+export async function handle(request,env,context){
+ if(!env.GHOSTQA_DB)return error('GhostQA database binding is not configured.',503);
+ const db=env.GHOSTQA_DB;
+ const q=(sql,...args)=>db.prepare(sql).bind(...args);
+ const first=(sql,...args)=>q(sql,...args).first();
+ const rows=async(sql,...args)=>(await q(sql,...args).all()).results||[];
+ const run=(sql,...args)=>q(sql,...args).run();
+ const u=new URL(request.url);const path=u.pathname.replace(/^\/api\/v1/,'');const method=request.method;
+ try{
+  if(!u.pathname.startsWith('/api/v1/'))return error('Endpoint not found',404);
+  await initialize(db);
+  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+  const authorization=request.headers.get('Authorization')||'';
+  const bearer=authorization.startsWith('Bearer ')?authorization.slice(7):'';
+  const token=bearer||cookie(request,'ghostqa_session');
+  const tokenHash=/^[0-9a-f]{64}$/.test(token)?await hash(token):'';
+  const session=tokenHash?await first('SELECT s.csrf,u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?',tokenHash,Date.now()):null;
+  const mutation=!['GET','HEAD','OPTIONS'].includes(method);
+  if(mutation&&!bearer&&(request.headers.has('Origin')||token)&&request.headers.get('Origin')!==u.origin)return error('Same-origin request required.',403);
+  if(mutation&&session&&!bearer&&!constantEqual(request.headers.get('X-CSRF-Token')||'',session.csrf))return error('CSRF verification failed.',403);
+  async function limit(key,max,window){
+    const time=Date.now(),bucket=Math.floor(time/window),id=key+':'+bucket;
+    const hit=await first('INSERT INTO limits(id,count,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET count=count+1 RETURNING count',id,(bucket+1)*window);
+    if(hit.count>max)fail('Rate limit reached. Try again later.',429);
+    // Expired data is removed in bounded batches.
+    await run('DELETE FROM limits WHERE id IN (SELECT id FROM limits WHERE expires<? LIMIT 50)',time);
+  }
+  async function signIn(user){
+    const key=rand(),csrf=rand(),expiry=Date.now()+7*86400000;
+    await run('INSERT INTO sessions(token,user_id,csrf,expires) VALUES(?,?,?,?)',await hash(key),user.id,csrf,expiry);
+    await run('DELETE FROM sessions WHERE token IN (SELECT token FROM sessions WHERE expires<? LIMIT 50)',Date.now());
+    const response=json({authenticated:true,user:publicUser(user),access_token:key});
+    response.headers.append('Set-Cookie','ghostqa_session='+key+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800');
+    response.headers.append('Set-Cookie','ghostqa_csrf_token='+csrf+'; Path=/; Secure; SameSite=Strict; Max-Age=604800');
+    return response;
+  }
+  if(path==='/health'&&method==='GET')return json({status:'ok',runtime:'cloudflare-workers',capabilities});
+  if(path==='/auth/session'&&method==='GET')return json({authenticated:!!session,user:session?publicUser(session):null,capabilities});
+  if(path==='/auth/register'&&method==='POST'){
+    await limit('register:'+await hash(ip),5,3600000);
+    const b=await body(request),email=text(b.email,254).toLowerCase(),name=text(b.name,100),pw=b.password;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||typeof pw!=='string'||pw.length<12||pw.length>128)fail('Provide a valid email, name and password of 12–128 characters.');
+    const user={id:uuid(),email,name,created_at:now()},salt=rand(),digest=await passwordHash(pw,salt);
+    try{await run('INSERT INTO users(id,email,name,salt,password,created_at) VALUES(?,?,?,?,?,?)',user.id,email,name,salt,digest,user.created_at);}catch(e){if(String(e).includes('UNIQUE'))fail('Account already exists. Sign in instead.',409);throw e;}
+    return signIn(user);
+  }
+  if(path==='/auth/login'&&method==='POST'){
+    const b=await body(request),email=text(b.email,254).toLowerCase(),pw=b.password;
+    await limit('loginip:'+await hash(ip),15,900000);await limit('loginemail:'+await hash(email),8,900000);
+    if(typeof pw!=='string'||pw.length>128)fail('Invalid credentials.',401);
+    const user=await first('SELECT * FROM users WHERE email=?',email);
+    const digest=await passwordHash(pw,user?.salt||'0'.repeat(64));
+    if(!user||!constantEqual(digest,user.password))fail('Invalid credentials.',401);
+    return signIn(user);
+  }
+  if(!session)return error('Authentication required.',401);
+  const owner=session.id;
+  if(path==='/auth/logout'&&method==='POST'){
+    await run('DELETE FROM sessions WHERE token=?',tokenHash);
+    const r=json({ok:true});for(const k of ['ghostqa_session','ghostqa_csrf_token'])r.headers.append('Set-Cookie',k+'=; Path=/; Secure; SameSite=Strict; Max-Age=0');return r;
+  }
+  const ownedProject=async id=>parse(await first('SELECT data FROM projects WHERE id=? AND user_id=?',id,owner));
+  const ownedScan=async id=>parse(await first('SELECT data FROM scans WHERE id=? AND user_id=?',id,owner));
+  const scanRows=async project=>(await rows('SELECT data FROM scans WHERE user_id=?'+(project?' AND project_id=?':'')+' ORDER BY created_at DESC LIMIT 100',...(project?[owner,project]:[owner]))).map(parse);
+  const hydrateProject=async p=>{const s=parse(await first('SELECT data FROM scans WHERE user_id=? AND project_id=? ORDER BY created_at DESC LIMIT 1',owner,p.id));return {...p,latest_scan:s?scanSummary(s):null};};
+  const saveProject=async p=>run('INSERT INTO projects(id,user_id,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',p.id,owner,JSON.stringify(p));
+  const saveScan=async s=>run('INSERT INTO scans(id,user_id,project_id,created_at,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',s.id,owner,s.project_id,s.created_at,JSON.stringify(s));
+  async function createScan(b,baseline=null){
+    if(b.authorized_confirmed!==true&&!baseline)fail('Confirm permission to audit this website.',403);
+    if(b.authenticated_mode||b.mode==='journey')fail('Cloudflare public HTML audits do not support authenticated or journey testing yet.',501);
+    const site=target(b.target_url),mode=b.mode==='deep'?'deep':'quick';
+    await limit('scanuser:'+owner,12,86400000);await limit('scanip:'+await hash(ip),20,86400000);
+    let project=b.project_id?await ownedProject(b.project_id):null;
+    if(b.project_id&&!project)fail('Project not found.',404);
+    if(project&&new URL(project.base_url).origin!==site.origin)fail('Target must match the project origin.');
+    if(!project){const candidates=(await rows('SELECT data FROM projects WHERE user_id=? LIMIT 100',owner)).map(parse);project=candidates.find(p=>p.base_url===site.origin);if(!project){project=projectData({},site);await saveProject(project);}}
+    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['Cloudflare public HTML audit: JavaScript is not executed. No screenshots, visual QA, browser lab timings, AI or authenticated actions are measured.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
+    await saveScan(scan);
+    const job=async()=>{
+      try{
+        const max=mode==='deep'?Math.max(1,Math.min(5,Number(b.max_pages)||5)):1;
+        const excluded=Array.isArray(b.excluded_paths)?b.excluded_paths.filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,25):[];
+        const audit=await auditSite(site.href,max,excluded);
+        scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
+        scan.summary.site_map_edges=audit.pages.flatMap(p=>p.internal_links.map(l=>({from:p.url,to:l.url,source:'link'}))).slice(0,150);
+        scan.limitations.push(...audit.errors);scan.status='completed';
+      }catch(e){scan.status='failed';scan.error_message=text(e.message,300)||'Audit failed.';}
+      scan.completed_at=now();scan.events=[{seq:1,event_type:scan.status,message:scan.status==='completed'?'Public HTML audit completed.':scan.error_message,payload:{},created_at:scan.completed_at}];
+      // A cancelled/deleted job cannot resurrect or overwrite the user's state.
+      await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(scan),id,owner);
+    };
+    context.waitUntil(job().catch(()=>{}));return json({scan:scanSummary(scan)},201);
+  }
+  if(path==='/dashboard/summary'&&method==='GET'){
+    const scans=await scanRows(),count=await first('SELECT COUNT(*) n FROM projects WHERE user_id=?',owner);
+    return json({metrics:{total_websites:count.n,completed_scans:scans.filter(s=>s.status==='completed').length,open_issues:0,critical_issues:0},quality_trends:[],recent_scans:scans.slice(0,8).map(scanSummary)});
+  }
+  if(path==='/projects'){
+    if(method==='GET')return json({projects:await Promise.all((await rows('SELECT data FROM projects WHERE user_id=? LIMIT 20',owner)).map(parse).map(hydrateProject))});
+    if(method==='POST'){await limit('projects:'+owner,30,86400000);const b=await body(request),p=projectData(b,target(b.base_url));await saveProject(p);return json({project:p},201);}
+  }
+  if(path==='/scans'){
+    if(method==='GET')return json({scans:(await scanRows(u.searchParams.get('project_id'))).map(scanSummary)});
+    if(method==='POST')return await createScan(await body(request));
+  }
+  const projectMatch=path.match(/^\/projects\/([^/]+)(?:\/(.*))?$/);
+  if(projectMatch){
+    const [,id,sub]=projectMatch,p=await ownedProject(id);if(!p)return error('Project not found.',404);
+    if(sub)return error('Test login and browser profiles require Browser Rendering.',501);
+    if(method==='GET')return json({project:await hydrateProject(p),scans:(await scanRows(id)).map(scanSummary)});
+    if(method==='PATCH'){const b=await body(request);p.name=text(b.name,100)||p.name;p.description=typeof b.description==='string'?text(b.description,1000):p.description;p.excluded_paths=Array.isArray(b.excluded_paths)?b.excluded_paths.filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,25):p.excluded_paths;p.updated_at=now();await saveProject(p);return json({project:p});}
+    if(method==='DELETE'){await db.batch([q('DELETE FROM scans WHERE project_id=? AND user_id=?',id,owner),q('DELETE FROM projects WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
+  }
+  const scanMatch=path.match(/^\/scans\/([^/]+)(?:\/(.*))?$/);
+  if(scanMatch){
+    const [,id,sub]=scanMatch,s=await ownedScan(id);if(!s)return error('Scan not found.',404);
+    if(s.status==='running'&&Date.now()-Date.parse(s.created_at)>90000){s.status='failed';s.error_message='Audit timed out; try again.';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}
+    if(!sub&&method==='GET')return json({scan:s});
+    if(!sub&&method==='DELETE'){await run('DELETE FROM scans WHERE id=? AND user_id=?',id,owner);return json({ok:true});}
+    if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
+    if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id},s);
+    if(sub==='stream'&&method==='GET')return new Response(s.events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+(s.status==='running'?': polling\n\n':'event: done\ndata: {}\n\n'),{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}});
+    if(sub==='export/json'&&method==='GET')return new Response(JSON.stringify(s,null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="ghostqa-audit.json"','Cache-Control':'private, no-store'}});
+    if(sub==='export/html'&&method==='GET'){const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return new Response('<!doctype html><meta charset=utf-8><title>GhostQA public HTML audit</title><h1>GhostQA public HTML audit</h1><p>'+esc(s.target_url)+'</p>'+s.limitations.map(x=>'<p>'+esc(x)+'</p>').join('')+s.pages.map(p=>'<h2>'+esc(p.url)+'</h2><ul>'+p.dom_summary.seo.checks.map(c=>'<li>'+esc(c.name)+': '+esc(c.status)+' — '+esc(c.evidence)+'; '+esc(c.recommendation)+'</li>').join('')+'</ul>').join(''),{headers:{'Content-Type':'text/html; charset=utf-8','Content-Disposition':'attachment; filename="ghostqa-audit.html"','Content-Security-Policy':"default-src 'none'",'Cache-Control':'private, no-store'}});}
+    return error('This feature requires the browser scanner or additional integration.',501);
+  }
+  if(path==='/ai-providers'&&method==='GET')return json({providers:[],usage_logs:[],capabilities});
+  return error('Endpoint not available in Cloudflare HTML audit mode.',501);
+ }catch(e){if(e.status)return error(e.message,e.status);console.error('GhostQA request error',e.name);return error('Service temporarily unavailable.',503);}
+}
+export default {fetch:handle};

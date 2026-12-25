@@ -15,7 +15,7 @@ interface DocSection {
 }
 
 const DOC_SECTIONS: DocSection[] = [
-  { id: "seo", category: "SEO", title: "Search readiness and discovery files", summary: "Run a public quick or deep scan, open SEO & discovery, and review rendered metadata and indexing directives.", bullets: ["Download robots.txt and llms.txt drafts from the observed pages. Review private paths before publishing.", "SEO observations are not verified search index coverage, rankings, or an accessibility certification.", "Use the API reference for programmatic scan creation and status retrieval."] },
+  { id: "seo", category: "SEO", title: "Search readiness and discovery files", summary: "Run a public quick or deep scan, open SEO & discovery, and review metadata and indexing directives. The Cloudflare edition audits source HTML without executing JavaScript; browser, AI and journey features below require the original scanner.", bullets: ["Download robots.txt and llms.txt drafts from the observed pages. Review private paths before publishing.", "SEO observations are not verified search index coverage, rankings, or an accessibility certification.", "Use the API reference for programmatic scan creation and status retrieval."] },
   {
     id: 'getting-started',
     category: 'Core Workflow',

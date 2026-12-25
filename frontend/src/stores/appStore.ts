@@ -5,6 +5,8 @@ import type { User } from '../types/api';
 interface AppState {
   user: User | null;
   authChecked: boolean;
+  htmlAudit: boolean;
+  setHtmlAudit: (enabled: boolean) => void;
   themeMode: ThemeMode;
   pendingUrl: string;
   setUser: (user: User | null) => void;
@@ -18,6 +20,8 @@ const savedTheme = (localStorage.getItem('ghostqa_theme_v2') as ThemeMode | null
 export const useAppStore = create<AppState>((set) => ({
   user: null,
   authChecked: false,
+  htmlAudit: false,
+  setHtmlAudit: (htmlAudit) => set({htmlAudit}),
   themeMode: savedTheme,
   pendingUrl: localStorage.getItem('ghostqa_pending_url') || '',
   setUser: (user) => set({ user }),
