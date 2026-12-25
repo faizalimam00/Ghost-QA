@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy, useEffect, useMemo } from 'react';
-import { Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
+import { Component, Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Alert, Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -81,11 +81,12 @@ function RouteFallback() {
 export function App() {
   const { themeMode, setUser, setAuthChecked } = useAppStore();
   const theme = useMemo(() => createGhostTheme(themeMode), [themeMode]);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
 
   useEffect(() => {
     apiRequest<{ authenticated: boolean; user: User | null }>('/api/v1/auth/session')
-      .then((res) => setUser(res.user))
-      .catch(() => setUser(null))
+      .then((res) => { setApiUnavailable(false); setUser(res.user); })
+      .catch(() => { setApiUnavailable(true); setUser(null); })
       .finally(() => setAuthChecked(true));
   }, [setUser, setAuthChecked]);
 
@@ -94,6 +95,7 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider theme={theme}>
           <CssBaseline />
+          {apiUnavailable && <Alert severity="warning" role="status" sx={{ borderRadius: 0 }}>The scanning service is currently unavailable. You can review public documentation, but sign-in and live scans require a connected API.</Alert>}
           <MotionConfig reducedMotion="user">
             <BrowserRouter>
               <Suspense fallback={<RouteFallback />}>
