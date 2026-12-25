@@ -1,0 +1,14 @@
+name = "ghostqa-render"
+main = "renderer/index.js"
+compatibility_date = "2026-08-04"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+[browser]
+binding = "BROWSER"
+[[d1_databases]]
+binding = "DB"
+database_name = "ghostqa-production"
+database_id = "9d963215-5c3b-4370-8631-7492a1d2dce8"
+[triggers]
+crons = ["*/5 * * * *"]
