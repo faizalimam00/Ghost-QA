@@ -23,7 +23,7 @@ export function ProjectDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['project-detail', projectId],
     queryFn: () => apiRequest<{ project: Project; scans: ScanSummary[] }>(`/api/v1/projects/${projectId}`),
     enabled: Boolean(projectId),
@@ -129,8 +129,9 @@ export function ProjectDetailPage() {
   });
 
   const runAuthScanMutation = useMutation({
-    mutationFn: (authenticated: boolean) =>
-      apiRequest<{ scan: ScanSummary }>('/api/v1/scans', {
+    mutationFn: (authenticated: boolean) => {
+      if (!window.confirm("Confirm you have permission to test this website.")) throw new Error("Scan not authorized.");
+      return apiRequest<{ scan: ScanSummary }>('/api/v1/scans', {
         method: 'POST',
         body: JSON.stringify({
           target_url: project?.base_url,
@@ -139,11 +140,13 @@ export function ProjectDetailPage() {
           authenticated_mode: authenticated,
           authorized_confirmed: true,
         }),
-      }),
+      }); },
+    onError: (e) => setErrMsg(e instanceof Error ? e.message : "Scan failed"),
     onSuccess: (res) => navigate(`/app/scans/${res.scan.id}`),
   });
 
-  if (!project) return null;
+  if (isLoading) return <Typography color="text.secondary">Loading project…</Typography>;
+  if (isError || !project) return <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load this project.</Alert>;
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
@@ -361,9 +364,9 @@ export function ProjectDetailPage() {
         ref={deleteDialogRef}
         aria-labelledby="del-proj-title"
         style={{
-          background: '#1D1D21',
-          color: '#F5F5F7',
-          border: '1px solid #2A2A30',
+          background: '#FFFFFF',
+          color: '#172334',
+          border: '1px solid #DDE3EB',
           borderRadius: 10,
           padding: 24,
           maxWidth: 420,
@@ -372,7 +375,7 @@ export function ProjectDetailPage() {
         <h2 id="del-proj-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
           Delete project &ldquo;{project.name}&rdquo;?
         </h2>
-        <p style={{ color: '#A1A1AA', fontSize: '0.88rem', marginBottom: 20 }}>
+        <p style={{ color: '#526174', fontSize: '0.88rem', marginBottom: 20 }}>
           This permanently deletes the project, saved scan history, and encrypted credentials.
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

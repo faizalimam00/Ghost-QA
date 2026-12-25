@@ -42,6 +42,7 @@ from app.scanner.interactions.functional_prober import (
 )
 from app.scanner.performance.collector import collect_performance_metrics
 from app.scanner.screenshots.capture import capture_viewport_screenshot
+from app.scanner.seo.audit import collect_seo, inspect_discovery_files
 from app.scanner.types import DetectedIssue, DeviceSpec
 from app.security.ssrf import URLValidationError, validate_url_for_ssrf
 
@@ -440,9 +441,11 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                     telemetry = attach_telemetry_listeners(page)
                     t0 = time.monotonic()
                     status_code = None
+                    robots_header = ""
                     try:
                         resp = page.goto(cur_url, wait_until="domcontentloaded")
-                        status_code = resp.status if resp else 200
+                        status_code = resp.status if resp else None
+                        robots_header = resp.headers.get("x-robots-tag", "") if resp else ""
                         try:
                             page.wait_for_load_state("networkidle", timeout=2500)
                         except Exception:
@@ -481,6 +484,9 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                         page, cur_url, primary_dev, shot_meta["image_width"], shot_meta["image_height"], telemetry
                     )
                     checks_completed += 8
+                    seo = collect_seo(page, status_code, robots_header) if not authenticated_mode else {}
+                    if page_index == 1 and not authenticated_mode:
+                        seo["discovery_files"] = inspect_discovery_files(safe_root, allow_local=settings.ALLOW_LOCAL_TESTING)
 
                     perf_metrics, perf_issues = collect_performance_metrics(page, cur_url, primary_dev)
                     perf_samples.append({"url": cur_url, "device": primary_dev.name, **perf_metrics})
@@ -526,7 +532,7 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                             failed_requests_json=telemetry["failed_requests"],
                             internal_links_json=discovered_links[:25],
                             performance_json={**perf_metrics, "axe": axe_summary},
-                            dom_summary_json=dom_summary,
+                            dom_summary_json={**dom_summary, "seo": seo},
                         )
                         db.add(pg_row)
                         db.flush()

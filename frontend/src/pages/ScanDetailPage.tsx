@@ -1,3 +1,4 @@
+import { SeoReport } from '../components/SeoReport';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -429,7 +430,7 @@ export function ScanDetailPage() {
         <Box sx={{ p: 2.25, mb: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'primary.main' }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} sx={{ mb: 1 }}>
             <Stack direction="row" spacing={1} alignItems="center">
-              <Sparkles size={16} color="#C7F36B" />
+              <Sparkles size={16} color="#2449A8" />
               <Typography variant="subtitle2">AI Executive Diagnosis</Typography>
             </Stack>
             <Stack direction="row" spacing={0.75}>
@@ -451,14 +452,16 @@ export function ScanDetailPage() {
       )}
 
       <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
           <Tab label={`Visual Issue Inspector (${scan.issues.length})`} />
           <Tab label="Report, Performance & Site Map" />
           <Tab label="Regression Diff" />
+          <Tab label="SEO & discovery" />
         </Tabs>
       </Box>
 
       {/* TAB 0: 3-PANEL VISUAL ISSUE INSPECTOR */}
+      {tab === 3 && <SeoReport scan={scan} />}
       {tab === 0 && (
         <Grid container spacing={2}>
           {/* LEFT PANEL: Issues List & Filters */}
@@ -776,7 +779,7 @@ export function ScanDetailPage() {
                   {Boolean((activeIssue.evidence as Record<string, unknown>)?.ai_deep_dive) && (
                     <Box sx={{ p: 1.5, borderRadius: '6px', border: '1px solid', borderColor: 'primary.main', bgcolor: 'background.default' }}>
                       <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.75 }}>
-                        <Sparkles size={14} color="#C7F36B" />
+                        <Sparkles size={14} color="#2449A8" />
                         <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>
                           AI ROOT-CAUSE DEEP DIVE
                         </Typography>

@@ -18,6 +18,8 @@ const ScansListPage = lazy(() => import('./pages/ScansListPage').then((m) => ({ 
 const ScanDetailPage = lazy(() => import('./pages/ScanDetailPage').then((m) => ({ default: m.ScanDetailPage })));
 const TestingLabPage = lazy(() => import('./pages/TestingLabPage').then((m) => ({ default: m.TestingLabPage })));
 const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
+const SeoPage = lazy(() => import('./pages/SeoPage').then(m => ({ default: m.SeoPage })));
+const ApiReferencePage = lazy(() => import('./pages/ApiReferencePage').then(m => ({ default: m.ApiReferencePage })));
 const DocsPage = lazy(() => import('./pages/DocsPage').then((m) => ({ default: m.DocsPage })));
 
 const queryClient = new QueryClient({
@@ -97,6 +99,7 @@ export function App() {
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                   <Route path="/" element={<LandingPage />} />
+                  <Route path="/api-reference" element={<ApiReferencePage standalone />} />
                   <Route path="/docs" element={<DocsPage standalone />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
@@ -114,6 +117,8 @@ export function App() {
                     <Route path="scans" element={<ScansListPage />} />
                     <Route path="scans/:scanId" element={<ScanDetailPage />} />
                     <Route path="lab" element={<TestingLabPage />} />
+                    <Route path="seo" element={<SeoPage />} />
+                    <Route path="api-reference" element={<ApiReferencePage />} />
                     <Route path="docs" element={<DocsPage />} />
                     <Route path="settings/ai" element={<AISettingsPage />} />
                   </Route>

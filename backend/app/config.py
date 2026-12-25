@@ -41,6 +41,8 @@ class Settings(BaseSettings):
 
     def validate_production_secrets(self) -> None:
         if self.FLASK_ENV == "production":
+            if self.ALLOW_LOCAL_TESTING or not self.COOKIE_SECURE:
+                raise RuntimeError("Production requires ALLOW_LOCAL_TESTING=false and COOKIE_SECURE=true")
             if "change-in-production" in self.SECRET_KEY or len(self.SECRET_KEY) < 24:
                 raise RuntimeError("SECRET_KEY must be set to a strong random value in production")
             if "change-in-production" in self.JWT_SECRET_KEY or len(self.JWT_SECRET_KEY) < 24:

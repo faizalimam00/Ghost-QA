@@ -61,8 +61,8 @@ export function LoginPage() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default' }}>
-      <Box sx={{ width: '100%', maxWidth: 420, p: 3.5, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default', backgroundImage: 'radial-gradient(circle at 15% 20%, #E8EEF9, transparent 48%)' }}>
+      <Box sx={{ width: '100%', maxWidth: 460, p: { xs: 3, sm: 4 }, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
         <Box sx={{ mb: 3 }}>
           <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', display: 'inline-block', mb: 2 }}>
             <GhostLogo />
@@ -163,8 +163,8 @@ export function RegisterPage() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default' }}>
-      <Box sx={{ width: '100%', maxWidth: 420, p: 3.5, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default', backgroundImage: 'radial-gradient(circle at 15% 20%, #E8EEF9, transparent 48%)' }}>
+      <Box sx={{ width: '100%', maxWidth: 460, p: { xs: 3, sm: 4 }, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
         <Box sx={{ mb: 3 }}>
           <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', display: 'inline-block', mb: 2 }}>
             <GhostLogo />

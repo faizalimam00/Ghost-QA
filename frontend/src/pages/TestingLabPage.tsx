@@ -3,6 +3,8 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
+  FormControlLabel,
   Grid,
   Stack,
   TextField,
@@ -19,6 +21,7 @@ import type { ScanSummary } from '../types/api';
 export function TestingLabPage() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const [authorized,setAuthorized] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
   const [customMode, setCustomMode] = useState<'quick' | 'deep' | 'journey'>('deep');
   const [journeyPrompt, setJourneyPrompt] = useState('');
@@ -35,7 +38,7 @@ export function TestingLabPage() {
         method: 'POST',
         body: JSON.stringify({
           ...payload,
-          authorized_confirmed: true,
+          authorized_confirmed: authorized,
           enable_ai_analysis: true,
         }),
       }),
@@ -54,6 +57,7 @@ export function TestingLabPage() {
       setError('Describe the user journey to test.');
       return;
     }
+    if (!authorized) { setError("Confirm authorization before scanning."); return; }
     runScanMutation.mutate({
       target_url: customUrl.trim(),
       mode: customMode,
@@ -73,6 +77,7 @@ export function TestingLabPage() {
         </Typography>
       </Box>
 
+      <FormControlLabel control={<Checkbox checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>} label="I own or have permission to test these websites" sx={{mb:2}}/>
       {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}
 
       {/* External or Custom URL Deep Scan Launcher */}
@@ -130,7 +135,7 @@ export function TestingLabPage() {
             type="submit"
             variant="contained"
             startIcon={<Play size={15} />}
-            disabled={runScanMutation.isPending}
+            disabled={runScanMutation.isPending || !authorized}
             sx={{ minWidth: 170 }}
           >
             {runScanMutation.isPending ? 'Starting...' : `Run ${customMode === 'deep' ? 'Deep Scan' : customMode === 'journey' ? 'Journey' : 'Quick Scan'}`}
@@ -173,7 +178,7 @@ export function TestingLabPage() {
                 variant="contained"
                 startIcon={<Play size={15} />}
                 onClick={() => runScanMutation.mutate({ target_url: 'http://127.0.0.1:5055/buggy/', mode: 'deep' })}
-                disabled={runScanMutation.isPending}
+                disabled={runScanMutation.isPending || !authorized}
               >
                 Run Deep Scan
               </Button>
@@ -186,7 +191,7 @@ export function TestingLabPage() {
                     journey_prompt: 'Click Yearly then open /buggy/faq and check mobile',
                   })
                 }
-                disabled={runScanMutation.isPending}
+                disabled={runScanMutation.isPending || !authorized}
               >
                 Run Journey Test
               </Button>
@@ -210,7 +215,7 @@ export function TestingLabPage() {
               variant="outlined"
               startIcon={<Play size={15} />}
               onClick={() => runScanMutation.mutate({ target_url: 'http://127.0.0.1:5055/healthy/', mode: 'deep' })}
-              disabled={runScanMutation.isPending}
+              disabled={runScanMutation.isPending || !authorized}
             >
               Run False-Positive Check
             </Button>

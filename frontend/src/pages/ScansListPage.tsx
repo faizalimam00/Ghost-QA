@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
+  LinearProgress,
   Box,
   Button,
   FormControl,
@@ -25,7 +27,7 @@ export function ScansListPage() {
   const [modeFilter, setModeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['scans-list'],
     queryFn: () => apiRequest<{ scans: ScanSummary[] }>('/api/v1/scans'),
   });
@@ -49,7 +51,7 @@ export function ScansListPage() {
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+      <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={2} sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4">Scan History</Typography>
           <Typography variant="body2" color="text.secondary">
@@ -61,6 +63,8 @@ export function ScansListPage() {
         </Button>
       </Stack>
 
+      {isLoading && <LinearProgress sx={{mb:2}}/>}
+      {isError && <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load scan history.</Alert>}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2.5 }}>
         <TextField
           fullWidth
