@@ -55,7 +55,7 @@ export function DashboardPage() {
   const [targetUrl, setTargetUrl] = useState(pendingUrl || '');
   const [mode, setMode] = useState<'quick' | 'deep' | 'journey'>('quick');
   const [journeyPrompt, setJourneyPrompt] = useState('');
-  const [authorized, setAuthorized] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
   const [authenticatedMode, setAuthenticatedMode] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [maxPages, setMaxPages] = useState(8);
@@ -69,7 +69,7 @@ export function DashboardPage() {
     }
   }, [pendingUrl, setPendingUrl]);
 
-  const { data: summary } = useQuery({
+  const { data: summary, isError: summaryError, isLoading: summaryLoading, refetch: refetchSummary } = useQuery({
     queryKey: ['dashboard-summary'],
     queryFn: () => apiRequest<DashboardSummaryResponse>('/api/v1/dashboard/summary'),
   });
@@ -165,7 +165,9 @@ export function DashboardPage() {
           </ToggleButtonGroup>
         </Stack>
 
-        {formError && (
+        {summaryLoading && <Typography color="text.secondary">Loading workspace…</Typography>}
+      {summaryError && <Alert severity="error" action={<Button onClick={()=>refetchSummary()}>Retry</Button>}>Could not load workspace metrics.</Alert>}
+      {formError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {formError}
           </Alert>
@@ -309,18 +311,18 @@ export function DashboardPage() {
                   <Box sx={{ width: '100%', height: 220 }}>
                     <ResponsiveContainer>
                       <AreaChart data={trends}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#2A2A30" />
-                        <XAxis dataKey="label" stroke="#A1A1AA" fontSize={11} />
-                        <YAxis domain={[0, 100]} stroke="#A1A1AA" fontSize={11} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EB" />
+                        <XAxis dataKey="label" stroke="#526174" fontSize={11} />
+                        <YAxis domain={[0, 100]} stroke="#526174" fontSize={11} />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: '#151518',
-                            border: '1px solid #2A2A30',
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid #DDE3EB',
                             borderRadius: 6,
                             fontSize: 12,
                           }}
                         />
-                        <Area type="monotone" dataKey="score" stroke="#C7F36B" fill="#C7F36B" fillOpacity={0.14} strokeWidth={2} />
+                        <Area type="monotone" dataKey="score" stroke="#2449A8" fill="#2449A8" fillOpacity={0.14} strokeWidth={2} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </Box>
@@ -433,7 +435,7 @@ function recent_scans_list(scans: ScanSummary[], navigate: ReturnType<typeof use
           {s.issues_count} issue(s)
         </Typography>
         <ScoreDisplay score={s.quality_score} />
-        {s.baseline_scan_id && <RefreshCw size={14} color="#A1A1AA" />}
+        {s.baseline_scan_id && <RefreshCw size={14} color="#526174" />}
       </Stack>
     </Box>
   ));

@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AppBar,
   Box,
@@ -19,6 +20,8 @@ import {
 import {
   Activity,
   BookOpen,
+  Code2,
+  Search,
   Bot,
   FlaskConical,
   FolderKanban,
@@ -45,6 +48,7 @@ export function AppLayout() {
   const [scanModalOpen, setScanModalOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, setUser, themeMode, toggleTheme } = useAppStore();
   const tokens = DESIGN_TOKENS[themeMode];
 
@@ -52,8 +56,10 @@ export function AppLayout() {
     { label: 'Dashboard', path: '/app', icon: <LayoutDashboard size={17} strokeWidth={1.6} /> },
     { label: 'Projects', path: '/app/projects', icon: <FolderKanban size={17} strokeWidth={1.6} /> },
     { label: 'Scans', path: '/app/scans', icon: <Activity size={17} strokeWidth={1.6} /> },
+    { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
     { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
     { label: 'AI Providers', path: '/app/settings/ai', icon: <Bot size={17} strokeWidth={1.6} /> },
+    { label: 'API reference', path: '/app/api-reference', icon: <Code2 size={17} /> },
     { label: 'Docs & Guides', path: '/app/docs', icon: <BookOpen size={17} strokeWidth={1.6} /> },
   ];
 
@@ -63,6 +69,7 @@ export function AppLayout() {
     } catch {
       // ignore
     }
+    queryClient.clear();
     setUser(null);
     navigate('/login');
   };
@@ -110,10 +117,11 @@ export function AppLayout() {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'
-              : location.pathname.startsWith(item.path);
+              : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
           return (
             <ListItemButton
               key={item.path}
+              aria-current={active ? 'page' : undefined}
               component={RouterLink}
               to={item.path}
               onClick={() => setMobileOpen(false)}
@@ -122,10 +130,10 @@ export function AppLayout() {
                 mb: 0.4,
                 py: 0.9,
                 px: 1.5,
-                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E6E6E2') : 'transparent',
+                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E8EEF9') : 'transparent',
                 color: active ? 'text.primary' : 'text.secondary',
                 '&:hover': {
-                  bgcolor: themeMode === 'dark' ? '#19191D' : '#EAEAE6',
+                  bgcolor: themeMode === 'dark' ? '#19191D' : '#F1F5FC',
                   color: 'text.primary',
                 },
               }}
@@ -191,11 +199,12 @@ export function AppLayout() {
           </Drawer>
         </>
       ) : (
-        <Box sx={{ width: DRAWER_WIDTH, flexShrink: 0 }}>{sidebarContent}</Box>
+        <Box sx={{ width: DRAWER_WIDTH, flexShrink: 0, position: 'sticky', top: 0, height: '100dvh' }}>{sidebarContent}</Box>
       )}
 
       <Box
         component="main"
+        id="main-content"
         sx={{
           flex: 1,
           minWidth: 0,
@@ -204,6 +213,7 @@ export function AppLayout() {
           px: { xs: 2, sm: 3, md: 4 },
         }}
       >
+        <StackHeader title={navItems.find(n => n.path !== '/app' && location.pathname.startsWith(n.path))?.label || 'Overview'} />
         <Suspense fallback={<LinearProgress />}>
           <Outlet />
         </Suspense>
@@ -213,3 +223,5 @@ export function AppLayout() {
     </Box>
   );
 }
+
+function StackHeader({ title }: { title: string }) { return <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", justifyContent: "space-between", pb: 2, mb: 3, borderBottom: "1px solid", borderColor: "divider" }}><Typography variant="body2" color="text.secondary">Workspace / {title}</Typography><Button component={RouterLink} to="/app/docs" size="small" startIcon={<BookOpen size={15}/>}>Help center</Button></Box>; }

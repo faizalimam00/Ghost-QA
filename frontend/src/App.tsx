@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy, useEffect, useMemo } from 'react';
-import { Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
+import { Component, Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Alert, Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -18,6 +18,8 @@ const ScansListPage = lazy(() => import('./pages/ScansListPage').then((m) => ({ 
 const ScanDetailPage = lazy(() => import('./pages/ScanDetailPage').then((m) => ({ default: m.ScanDetailPage })));
 const TestingLabPage = lazy(() => import('./pages/TestingLabPage').then((m) => ({ default: m.TestingLabPage })));
 const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
+const SeoPage = lazy(() => import('./pages/SeoPage').then(m => ({ default: m.SeoPage })));
+const ApiReferencePage = lazy(() => import('./pages/ApiReferencePage').then(m => ({ default: m.ApiReferencePage })));
 const DocsPage = lazy(() => import('./pages/DocsPage').then((m) => ({ default: m.DocsPage })));
 
 const queryClient = new QueryClient({
@@ -79,11 +81,12 @@ function RouteFallback() {
 export function App() {
   const { themeMode, setUser, setAuthChecked } = useAppStore();
   const theme = useMemo(() => createGhostTheme(themeMode), [themeMode]);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
 
   useEffect(() => {
     apiRequest<{ authenticated: boolean; user: User | null }>('/api/v1/auth/session')
-      .then((res) => setUser(res.user))
-      .catch(() => setUser(null))
+      .then((res) => { setApiUnavailable(false); setUser(res.user); })
+      .catch(() => { setApiUnavailable(true); setUser(null); })
       .finally(() => setAuthChecked(true));
   }, [setUser, setAuthChecked]);
 
@@ -92,11 +95,13 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider theme={theme}>
           <CssBaseline />
+          {apiUnavailable && <Alert severity="warning" role="status" sx={{ borderRadius: 0 }}>The scanning service is currently unavailable. You can review public documentation, but sign-in and live scans require a connected API.</Alert>}
           <MotionConfig reducedMotion="user">
             <BrowserRouter>
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                   <Route path="/" element={<LandingPage />} />
+                  <Route path="/api-reference" element={<ApiReferencePage standalone />} />
                   <Route path="/docs" element={<DocsPage standalone />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
@@ -114,6 +119,8 @@ export function App() {
                     <Route path="scans" element={<ScansListPage />} />
                     <Route path="scans/:scanId" element={<ScanDetailPage />} />
                     <Route path="lab" element={<TestingLabPage />} />
+                    <Route path="seo" element={<SeoPage />} />
+                    <Route path="api-reference" element={<ApiReferencePage />} />
                     <Route path="docs" element={<DocsPage />} />
                     <Route path="settings/ai" element={<AISettingsPage />} />
                   </Route>

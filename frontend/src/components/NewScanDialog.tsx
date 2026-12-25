@@ -55,7 +55,7 @@ export function NewScanDialog({
   const [excludedPaths, setExcludedPaths] = useState('');
   const [enableAi, setEnableAi] = useState(true);
   const [authenticatedMode, setAuthenticatedMode] = useState(false);
-  const [authorized, setAuthorized] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
 
   const mutation = useMutation({

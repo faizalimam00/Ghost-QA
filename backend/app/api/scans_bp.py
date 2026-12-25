@@ -119,7 +119,6 @@ def _serialize_screenshot(sh) -> dict:
         "viewport_width": sh.viewport_width,
         "viewport_height": sh.viewport_height,
         "image_url": f"/api/v1/screenshots/{sh.id}",
-        "file_path": sh.file_path,
         "image_width": sh.image_width,
         "image_height": sh.image_height,
         "perceptual_hash": sh.perceptual_hash,

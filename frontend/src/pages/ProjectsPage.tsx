@@ -7,6 +7,7 @@ import {
   DialogContent,
   DialogTitle,
   Grid,
+  LinearProgress,
   Stack,
   TextField,
   Typography,
@@ -26,7 +27,7 @@ export function ProjectsPage() {
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
 
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['projects'],
     queryFn: () => apiRequest<{ projects: Project[] }>('/api/v1/projects'),
   });
@@ -51,7 +52,7 @@ export function ProjectsPage() {
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+      <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={2} sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4">Projects</Typography>
           <Typography variant="body2" color="text.secondary">
@@ -63,6 +64,8 @@ export function ProjectsPage() {
         </Button>
       </Stack>
 
+      {isLoading && <LinearProgress sx={{mb:2}}/>}
+      {isError && <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load projects.</Alert>}
       <Grid container spacing={2}>
         {projects.map((p) => (
           <Grid item xs={12} md={6} key={p.id}>

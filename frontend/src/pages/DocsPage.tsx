@@ -15,6 +15,7 @@ interface DocSection {
 }
 
 const DOC_SECTIONS: DocSection[] = [
+  { id: "seo", category: "SEO", title: "Search readiness and discovery files", summary: "Run a public quick or deep scan, open SEO & discovery, and review rendered metadata and indexing directives.", bullets: ["Download robots.txt and llms.txt drafts from the observed pages. Review private paths before publishing.", "SEO observations are not verified search index coverage, rankings, or an accessibility certification.", "Use the API reference for programmatic scan creation and status retrieval."] },
   {
     id: 'getting-started',
     category: 'Core Workflow',
@@ -165,6 +166,7 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
             </Stack>
             <Divider sx={{ my: 2 }} />
             <Stack spacing={1}>
+              <Button component={RouterLink} to={standalone ? "/api-reference" : "/app/api-reference"} variant="outlined">API reference</Button>
               <Button size="small" variant="contained" component={RouterLink} to={user ? '/app' : '/register'}>
                 {user ? 'Open Scan Workspace' : 'Start Scanning'}
               </Button>
@@ -179,6 +181,7 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
 
         <Grid item xs={12} md={9}>
           <Stack spacing={2.5}>
+            {filtered.length === 0 && <Typography color="text.secondary">No matching guides. Try a different search.</Typography>}
             {filtered.map((sec) => (
               <Box
                 key={sec.id}

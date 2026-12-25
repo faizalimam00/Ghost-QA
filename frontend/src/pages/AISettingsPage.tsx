@@ -10,6 +10,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  LinearProgress,
   Grid,
   InputLabel,
   MenuItem,
@@ -65,7 +66,7 @@ export function AISettingsPage() {
   const [scanTokenLimit, setScanTokenLimit] = useState(24000);
   const [isDefault, setIsDefault] = useState(true);
 
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['ai-providers'],
     queryFn: () => apiRequest<{ providers: AIProviderItem[]; usage_logs: UsageLog[] }>('/api/v1/ai-providers'),
   });
@@ -198,6 +199,8 @@ export function AISettingsPage() {
       </Stack>
 
       {statusMsg && <Alert severity="success" sx={{ mb: 2 }}>{statusMsg}</Alert>}
+      {isLoading && <LinearProgress sx={{mb:2}}/>}
+      {isError && <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load AI providers.</Alert>}
       {errorMsg && <Alert severity="error" sx={{ mb: 2 }}>{errorMsg}</Alert>}
 
       <Box sx={{ p: 2, mb: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>

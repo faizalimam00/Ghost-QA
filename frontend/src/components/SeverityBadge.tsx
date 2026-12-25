@@ -2,10 +2,10 @@ import { Box, Typography } from '@mui/material';
 
 export function SeverityBadge({ severity }: { severity: string }) {
   const map: Record<string, { color: string; bg: string; label: string }> = {
-    critical: { color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', label: 'Critical' },
-    high: { color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.12)', label: 'High' },
-    medium: { color: '#EAB308', bg: 'rgba(234, 179, 8, 0.10)', label: 'Medium' },
-    low: { color: '#A1A1AA', bg: 'rgba(161, 161, 170, 0.10)', label: 'Low' },
+    critical: { color: '#B42318', bg: 'rgba(239, 68, 68, 0.12)', label: 'Critical' },
+    high: { color: '#A15C08', bg: 'rgba(245, 158, 11, 0.12)', label: 'High' },
+    medium: { color: '#876008', bg: 'rgba(234, 179, 8, 0.10)', label: 'Medium' },
+    low: { color: '#526174', bg: 'rgba(161, 161, 170, 0.10)', label: 'Low' },
   };
   const cfg = map[severity] || map.medium;
   return (
@@ -32,18 +32,18 @@ export function SeverityBadge({ severity }: { severity: string }) {
 
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { color: string; label: string }> = {
-    queued: { color: '#A1A1AA', label: 'Queued' },
-    running: { color: '#C7F36B', label: 'Running' },
-    completed: { color: '#22C55E', label: 'Completed' },
-    failed: { color: '#EF4444', label: 'Failed' },
-    cancelled: { color: '#F59E0B', label: 'Cancelled' },
-    open: { color: '#EF4444', label: 'Open' },
-    fixed: { color: '#22C55E', label: 'Fixed' },
-    false_positive: { color: '#A1A1AA', label: 'False positive' },
-    accepted_risk: { color: '#F59E0B', label: 'Accepted risk' },
+    queued: { color: '#526174', label: 'Queued' },
+    running: { color: '#2449A8', label: 'Running' },
+    completed: { color: '#18794E', label: 'Completed' },
+    failed: { color: '#B42318', label: 'Failed' },
+    cancelled: { color: '#A15C08', label: 'Cancelled' },
+    open: { color: '#B42318', label: 'Open' },
+    fixed: { color: '#18794E', label: 'Fixed' },
+    false_positive: { color: '#526174', label: 'False positive' },
+    accepted_risk: { color: '#A15C08', label: 'Accepted risk' },
     ignored: { color: '#71717A', label: 'Ignored' },
   };
-  const cfg = map[status] || { color: '#A1A1AA', label: status };
+  const cfg = map[status] || { color: '#526174', label: status };
   return (
     <Box
       component="span"

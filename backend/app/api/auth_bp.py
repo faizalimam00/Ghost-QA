@@ -38,7 +38,7 @@ def register():
     try:
         body = RegisterRequest.model_validate(request.get_json(silent=True) or {})
     except ValidationError as exc:
-        return jsonify({"error": "Invalid registration input", "details": exc.errors()}), 400
+        return jsonify({"error": "Invalid registration input", "details": exc.errors(include_context=False, include_input=False)}), 400
 
     email = body.email.strip().lower()
     with db_session() as db:
@@ -68,7 +68,7 @@ def login():
     try:
         body = LoginRequest.model_validate(request.get_json(silent=True) or {})
     except ValidationError as exc:
-        return jsonify({"error": "Invalid login input", "details": exc.errors()}), 400
+        return jsonify({"error": "Invalid login input", "details": exc.errors(include_context=False, include_input=False)}), 400
 
     email = body.email.strip().lower()
     with db_session() as db:

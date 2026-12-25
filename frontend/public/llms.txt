@@ -1,0 +1,9 @@
+# GhostQA
+
+> Website QA and SEO for modern builders.
+
+## Documentation
+
+- [Product overview](/)
+- [Guides](/docs)
+- [API reference](/api-reference)

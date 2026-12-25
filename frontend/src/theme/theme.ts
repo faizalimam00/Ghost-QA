@@ -11,21 +11,21 @@ export const DESIGN_TOKENS = {
     border: '#2A2A30',
     textPrimary: '#F5F5F7',
     textSecondary: '#A1A1AA',
-    accent: '#C7F36B',
+    accent: '#91B1FF',
     accentText: '#0C0C0E',
     success: '#22C55E',
     warning: '#F59E0B',
     critical: '#EF4444',
   },
   light: {
-    bg: '#F7F7F5',
-    sidebar: '#F1F1EE',
+    bg: '#F5F7FA',
+    sidebar: '#FFFFFF',
     surface: '#FFFFFF',
     elevated: '#FFFFFF',
-    border: '#E4E4E7',
-    textPrimary: '#18181B',
-    textSecondary: '#71717A',
-    accent: '#496C16',
+    border: '#DDE3EB',
+    textPrimary: '#172334',
+    textSecondary: '#526174',
+    accent: '#2449A8',
     accentText: '#FFFFFF',
     success: '#16A34A',
     warning: '#D97706',
@@ -60,28 +60,28 @@ export function createGhostTheme(mode: ThemeMode): Theme {
       error: { main: t.critical },
     },
     shape: {
-      borderRadius: 6,
+      borderRadius: 8,
     },
     typography: {
       fontFamily: `'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`,
       h1: {
         fontFamily: `'Manrope', 'Geist', sans-serif`,
-        fontWeight: 800,
+        fontWeight: 720,
         letterSpacing: '-0.03em',
       },
       h2: {
         fontFamily: `'Manrope', 'Geist', sans-serif`,
-        fontWeight: 700,
+        fontWeight: 650,
         letterSpacing: '-0.025em',
       },
       h3: {
         fontFamily: `'Manrope', 'Geist', sans-serif`,
-        fontWeight: 700,
+        fontWeight: 650,
         letterSpacing: '-0.02em',
       },
       h4: {
         fontFamily: `'Manrope', 'Geist', sans-serif`,
-        fontWeight: 700,
+        fontWeight: 650,
         letterSpacing: '-0.015em',
       },
       h5: { fontWeight: 600, letterSpacing: '-0.01em' },
@@ -105,11 +105,11 @@ export function createGhostTheme(mode: ThemeMode): Theme {
       MuiButton: {
         defaultProps: {
           disableElevation: true,
-          disableRipple: true,
+          disableRipple: false,
         },
         styleOverrides: {
           root: {
-            borderRadius: 6,
+            borderRadius: 8,
             fontSize: '0.875rem',
             padding: '7px 14px',
             minHeight: 38,
@@ -119,7 +119,7 @@ export function createGhostTheme(mode: ThemeMode): Theme {
             backgroundColor: t.accent,
             color: t.accentText,
             '&:hover': {
-              backgroundColor: mode === 'dark' ? '#D6FA86' : '#3C5912',
+              backgroundColor: mode === 'dark' ? '#B5CAFF' : '#193B96',
             },
           },
           outlined: {
@@ -160,7 +160,7 @@ export function createGhostTheme(mode: ThemeMode): Theme {
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 6,
+            borderRadius: 8,
             backgroundColor: mode === 'dark' ? '#101013' : '#FFFFFF',
             '& fieldset': { borderColor: t.border },
             '&:hover fieldset': { borderColor: t.textSecondary },
@@ -186,6 +186,8 @@ export function createGhostTheme(mode: ThemeMode): Theme {
           },
         },
       },
+      MuiTabs: { styleOverrides: { root: { minHeight: 46 } } },
+      MuiTab: { styleOverrides: { root: { textTransform: "none", fontWeight: 600, minHeight: 46 } } },
       MuiTableCell: {
         styleOverrides: {
           root: {

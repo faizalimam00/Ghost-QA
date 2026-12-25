@@ -13,7 +13,7 @@ interface AppState {
   setPendingUrl: (url: string) => void;
 }
 
-const savedTheme = (localStorage.getItem('ghostqa_theme') as ThemeMode | null) || 'dark';
+const savedTheme = (localStorage.getItem('ghostqa_theme_v2') as ThemeMode | null) || 'light';
 
 export const useAppStore = create<AppState>((set) => ({
   user: null,
@@ -25,7 +25,7 @@ export const useAppStore = create<AppState>((set) => ({
   toggleTheme: () =>
     set((state) => {
       const next: ThemeMode = state.themeMode === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('ghostqa_theme', next);
+      localStorage.setItem('ghostqa_theme_v2', next);
       return { themeMode: next };
     }),
   setPendingUrl: (pendingUrl) => {

@@ -1,3 +1,7 @@
+## Cloudflare deployment and SEO workspace
+
+The light-theme workspace includes Search readiness reports and robots.txt / llms.txt draft generation for public scans. See [Cloudflare Pages + API Worker deployment](docs/deploy/cloudflare.md) for the required backend origin and release checklist.
+
 <div align="center">
 
 # GhostQA

@@ -1,0 +1,42 @@
+name: Build and test
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ghostqa
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: ghostqa
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U ghostqa" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg2://ghostqa:test@localhost:5432/ghostqa
+      PYTHONPATH: backend:.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt pytest
+      - run: cd backend && alembic upgrade head
+      - run: python -m pytest backend/tests/test_security.py backend/tests/test_scoring_and_prompts.py backend/tests/test_seo_audit.py

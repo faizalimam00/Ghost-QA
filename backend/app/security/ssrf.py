@@ -86,6 +86,10 @@ def normalize_target_url(raw_url: str) -> str:
         raise URLValidationError("Invalid website URL: missing hostname.")
     if parsed.username or parsed.password:
         raise URLValidationError("URLs containing embedded credentials are not allowed.")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise URLValidationError("Invalid URL port.") from exc
     path = parsed.path or "/"
     normalized = urlunparse((parsed.scheme.lower(), parsed.netloc.lower(), path, "", parsed.query, ""))
     return normalized
@@ -109,11 +113,12 @@ def validate_url_for_ssrf(url: str, allow_local: bool | None = None) -> str:
     # Direct IP literal check
     try:
         ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
         if is_ip_blocked(host, allow_local=allow_local):
             raise URLValidationError(f"Target IP '{host}' is in a restricted network range.")
         return normalized
-    except ValueError:
-        pass
 
     if host in LOCAL_HOSTS:
         if not allow_local:
