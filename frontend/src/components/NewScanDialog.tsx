@@ -1,3 +1,4 @@
+import { useAppStore } from '../stores/appStore';
 import { useState } from 'react';
 import {
   Alert,
@@ -47,6 +48,7 @@ export function NewScanDialog({
   const queryClient = useQueryClient();
 
   const [targetUrl, setTargetUrl] = useState(initialUrl);
+  const htmlAudit = useAppStore(s => s.htmlAudit);
   const [mode, setMode] = useState<'quick' | 'deep' | 'journey'>(initialMode);
   const [journeyPrompt, setJourneyPrompt] = useState('');
   const [selectedDevices, setSelectedDevices] = useState<string[]>(PRESET_DEVICES.map((d) => d.name));
@@ -122,7 +124,7 @@ export function NewScanDialog({
               autoFocus
               fullWidth
               label="Target Website URL"
-              placeholder="https://your-site.com or http://127.0.0.1:5055/buggy/"
+              placeholder={htmlAudit ? "https://your-site.com" : "https://your-site.com or http://127.0.0.1:5055/buggy/"}
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
               InputProps={{
@@ -143,7 +145,7 @@ export function NewScanDialog({
               >
                 <ToggleButton value="quick">Quick Scan</ToggleButton>
                 <ToggleButton value="deep">Deep Scan</ToggleButton>
-                <ToggleButton value="journey">User Journey</ToggleButton>
+                <ToggleButton value="journey" disabled={htmlAudit}>User Journey</ToggleButton>
               </ToggleButtonGroup>
             </Box>
 
@@ -167,7 +169,7 @@ export function NewScanDialog({
                     type="number"
                     label="Max pages"
                     value={maxPages}
-                    inputProps={{ min: 1, max: 25 }}
+                    inputProps={{ min: 1, max: htmlAudit ? 5 : 25 }}
                     onChange={(e) => setMaxPages(Number(e.target.value) || 8)}
                   />
                 </Grid>
@@ -175,7 +177,7 @@ export function NewScanDialog({
                   <TextField
                     fullWidth
                     type="number"
-                    label="Crawl depth"
+                    label="Crawl depth" disabled={htmlAudit}
                     value={crawlDepth}
                     inputProps={{ min: 0, max: 4 }}
                     onChange={(e) => setCrawlDepth(Number(e.target.value) || 2)}
@@ -186,7 +188,7 @@ export function NewScanDialog({
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-                Target Devices
+                {htmlAudit ? "Browser devices (not used for HTML audits)" : "Target Devices"}
               </Typography>
               <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                 {PRESET_DEVICES.map((d) => {
@@ -198,7 +200,7 @@ export function NewScanDialog({
                       label={`${d.name} (${d.width}px)`}
                       color={active ? 'primary' : 'default'}
                       variant={active ? 'filled' : 'outlined'}
-                      onClick={() => toggleDevice(d.name)}
+                      onClick={htmlAudit ? undefined : () => toggleDevice(d.name)}
                     />
                   );
                 })}
@@ -215,7 +217,7 @@ export function NewScanDialog({
 
             <Stack spacing={0.25}>
               <FormControlLabel
-                control={<Checkbox size="small" checked={enableAi} onChange={(e) => setEnableAi(e.target.checked)} />}
+                control={<Checkbox size="small" disabled={htmlAudit} checked={!htmlAudit && enableAi} onChange={(e) => setEnableAi(e.target.checked)} />}
                 label={
                   <Stack direction="row" spacing={0.75} alignItems="center">
                     <Sparkles size={14} />
@@ -224,7 +226,7 @@ export function NewScanDialog({
                 }
               />
               <FormControlLabel
-                control={<Checkbox size="small" checked={authenticatedMode} onChange={(e) => setAuthenticatedMode(e.target.checked)} />}
+                control={<Checkbox size="small" disabled={htmlAudit} checked={authenticatedMode} onChange={(e) => setAuthenticatedMode(e.target.checked)} />}
                 label={<Typography variant="caption">Sign in first using saved project login profile</Typography>}
               />
               <FormControlLabel

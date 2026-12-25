@@ -50,7 +50,7 @@ interface DashboardSummaryResponse {
 export function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { pendingUrl, setPendingUrl } = useAppStore();
+  const { pendingUrl, setPendingUrl, htmlAudit } = useAppStore();
 
   const [targetUrl, setTargetUrl] = useState(pendingUrl || '');
   const [mode, setMode] = useState<'quick' | 'deep' | 'journey'>('quick');
@@ -133,7 +133,7 @@ export function DashboardPage() {
           Website QA Workspace
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Paste any URL to launch an autonomous browser audit across desktop and mobile.
+          {htmlAudit ? "Enter a public HTTPS URL to audit source HTML and search readiness." : "Paste any URL to launch an autonomous browser audit across desktop and mobile."}
         </Typography>
       </Box>
 
@@ -161,7 +161,7 @@ export function DashboardPage() {
           >
             <ToggleButton value="quick">Quick Scan</ToggleButton>
             <ToggleButton value="deep">Deep Scan</ToggleButton>
-            <ToggleButton value="journey">User Journey</ToggleButton>
+            <ToggleButton value="journey" disabled={htmlAudit}>User Journey</ToggleButton>
           </ToggleButtonGroup>
         </Stack>
 
@@ -177,7 +177,7 @@ export function DashboardPage() {
           <TextField
             fullWidth
             label="Website URL"
-            placeholder="https://your-app.com or http://127.0.0.1:5055/buggy/"
+            placeholder={htmlAudit ? "https://your-app.com" : "https://your-app.com or http://127.0.0.1:5055/buggy/"}
             value={targetUrl}
             onChange={(e) => setTargetUrl(e.target.value)}
             InputProps={{
@@ -216,7 +216,7 @@ export function DashboardPage() {
               label={<Typography variant="caption">I am authorized to test this website</Typography>}
             />
             <FormControlLabel
-              control={<Checkbox size="small" checked={authenticatedMode} onChange={(e) => setAuthenticatedMode(e.target.checked)} />}
+              control={<Checkbox size="small" disabled={htmlAudit} checked={authenticatedMode} onChange={(e) => setAuthenticatedMode(e.target.checked)} />}
               label={<Typography variant="caption">Use saved project login profile</Typography>}
             />
           </Stack>
@@ -240,7 +240,7 @@ export function DashboardPage() {
                 type="number"
                 label="Max pages (Deep Scan)"
                 value={maxPages}
-                inputProps={{ min: 1, max: 25 }}
+                inputProps={{ min: 1, max: htmlAudit ? 5 : 25 }}
                 onChange={(e) => setMaxPages(Number(e.target.value) || 8)}
               />
             </Grid>
@@ -263,13 +263,13 @@ export function DashboardPage() {
             Ready for your first automated audit
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, maxWidth: 680 }}>
-            Paste your live website URL above—or open the built-in Testing Laboratory to run a real Playwright scan against intentionally buggy and healthy reference sites.
+            {htmlAudit ? "Enter your public website URL above to check SEO metadata, HTTP status and discovery files." : "Paste your live website URL above—or open the built-in Testing Laboratory to run a real Playwright scan against intentionally buggy and healthy reference sites."}
           </Typography>
           <Stack direction="row" spacing={1.5}>
-            <Button variant="outlined" component={RouterLink} to="/app/lab" endIcon={<ArrowRight size={15} />}>
+            <Button disabled={htmlAudit} variant="outlined" component={RouterLink} to="/app/lab" endIcon={<ArrowRight size={15} />}>
               Open Testing Laboratory
             </Button>
-            <Button variant="outlined" component={RouterLink} to="/app/settings/ai">
+            <Button disabled={htmlAudit} variant="outlined" component={RouterLink} to="/app/settings/ai">
               Configure AI Provider (Optional)
             </Button>
           </Stack>

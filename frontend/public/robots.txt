@@ -3,3 +3,5 @@ Disallow: /app/
 Disallow: /api/
 Disallow: /login
 Disallow: /register
+
+Sitemap: https://ghostqa.pages.dev/sitemap.xml

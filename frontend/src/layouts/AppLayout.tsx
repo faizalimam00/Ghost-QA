@@ -49,7 +49,7 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, setUser, themeMode, toggleTheme } = useAppStore();
+  const { user, setUser, themeMode, toggleTheme, htmlAudit } = useAppStore();
   const tokens = DESIGN_TOKENS[themeMode];
 
   const navItems = [
@@ -113,7 +113,7 @@ export function AppLayout() {
       </Box>
 
       <List sx={{ px: 1.25, flex: 1 }}>
-        {navItems.map((item) => {
+        {navItems.filter(item => !htmlAudit || !["/app/lab", "/app/settings/ai"].includes(item.path)).map((item) => {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'

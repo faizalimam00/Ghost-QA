@@ -381,6 +381,7 @@ export function ScanDetailPage() {
     );
   }
 
+  const isHtmlAudit = scan.config?.audit_type === "http_html";
   const otherScans = (projectScansData?.scans || []).filter((s) => s.id !== scan.id && s.status === 'completed');
 
   return (
@@ -391,7 +392,7 @@ export function ScanDetailPage() {
           <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 0.75, flexWrap: 'wrap' }}>
             <StatusBadge status={scan.status} />
             <Chip size="small" label={`${scan.mode.toUpperCase()} MODE`} variant="outlined" />
-            <ScoreDisplay score={scan.quality_score} />
+            {!isHtmlAudit && <ScoreDisplay score={scan.quality_score} />}
             <Typography variant="caption" color="text.secondary">
               {scan.pages_tested} page(s) · {scan.checks_completed} checks · {scan.summary?.duration_seconds ?? '—'}s
             </Typography>
@@ -402,13 +403,13 @@ export function ScanDetailPage() {
         </Box>
 
         <Stack direction="row" spacing={1} flexWrap="wrap">
-          <Button variant="contained" startIcon={<Sparkles size={15} />} onClick={openConsolidatedModal}>
+          <Button disabled={isHtmlAudit} variant="contained" startIcon={<Sparkles size={15} />} onClick={openConsolidatedModal}>
             Fix My Website Prompt
           </Button>
           <Button variant="outlined" startIcon={<RefreshCw size={15} />} onClick={() => rescanMutation.mutate()}>
             Rescan
           </Button>
-          <Button variant="outlined" startIcon={<Download size={15} />} component="a" href={`/api/v1/scans/${scan.id}/export/pdf`}>
+          <Button disabled={isHtmlAudit} variant="outlined" startIcon={<Download size={15} />} component="a" href={isHtmlAudit ? undefined : `/api/v1/scans/${scan.id}/export/pdf`}>
             PDF
           </Button>
           <Button variant="outlined" component="a" href={`/api/v1/scans/${scan.id}/export/html`}>
@@ -452,17 +453,17 @@ export function ScanDetailPage() {
       )}
 
       <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          <Tab label={`Visual Issue Inspector (${scan.issues.length})`} />
-          <Tab label="Report, Performance & Site Map" />
-          <Tab label="Regression Diff" />
+        <Tabs value={isHtmlAudit ? 3 : tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
+          <Tab disabled={isHtmlAudit} label={`Visual Issue Inspector (${scan.issues.length})`} />
+          <Tab disabled={isHtmlAudit} label="Report, Performance & Site Map" />
+          <Tab disabled={isHtmlAudit} label="Regression Diff" />
           <Tab label="SEO & discovery" />
         </Tabs>
       </Box>
 
       {/* TAB 0: 3-PANEL VISUAL ISSUE INSPECTOR */}
-      {tab === 3 && <SeoReport scan={scan} />}
-      {tab === 0 && (
+      {(isHtmlAudit || tab === 3) && <SeoReport scan={scan} />}
+      {!isHtmlAudit && tab === 0 && (
         <Grid container spacing={2}>
           {/* LEFT PANEL: Issues List & Filters */}
           <Grid item xs={12} lg={3}>
@@ -835,7 +836,7 @@ export function ScanDetailPage() {
       )}
 
       {/* TAB 1: REPORT, PERFORMANCE, JOURNEY & SITE MAP */}
-      {tab === 1 && (
+      {!isHtmlAudit && tab === 1 && (
         <Grid container spacing={2.5}>
           <Grid item xs={12} md={6}>
             <Box sx={{ p: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', height: '100%' }}>
@@ -945,7 +946,7 @@ export function ScanDetailPage() {
       )}
 
       {/* TAB 2: REGRESSION DIFF & SCREENSHOT SLIDER */}
-      {tab === 2 && (
+      {!isHtmlAudit && tab === 2 && (
         <Box sx={{ p: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={2} sx={{ mb: 3 }}>
             <Box>
