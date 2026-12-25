@@ -135,9 +135,9 @@ export function ScansListPage() {
               <Stack direction="row" spacing={1.75} alignItems="center">
                 <StatusBadge status={s.status} />
                 <Typography className="mono tabular" variant="caption" color="text.secondary">
-                  {s.issues_count} issues
+                  {s.quality_score===null ? "" : s.issues_count+" issues"}
                 </Typography>
-                <ScoreDisplay score={s.quality_score} />
+                {s.quality_score!=null && <ScoreDisplay score={s.quality_score} />}
                 {!['queued', 'running'].includes(s.status) && (
                   <IconButton
                     size="small"

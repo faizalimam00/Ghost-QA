@@ -44,6 +44,7 @@ const DRAWER_WIDTH = 236;
 export function AppLayout() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [logoutError,setLogoutError] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scanModalOpen, setScanModalOpen] = useState(false);
   const location = useLocation();
@@ -67,7 +68,7 @@ export function AppLayout() {
     try {
       await apiRequest('/api/v1/auth/logout', { method: 'POST' });
     } catch {
-      // ignore
+      setLogoutError(true); return;
     }
     queryClient.clear();
     setUser(null);
@@ -126,11 +127,11 @@ export function AppLayout() {
               to={item.path}
               onClick={() => setMobileOpen(false)}
               sx={{
-                borderRadius: '6px',
+                borderRadius: '12px',
                 mb: 0.4,
                 py: 0.9,
                 px: 1.5,
-                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E8EEF9') : 'transparent',
+                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E9EFFF') : 'transparent',
                 color: active ? 'text.primary' : 'text.secondary',
                 '&:hover': {
                   bgcolor: themeMode === 'dark' ? '#19191D' : '#F1F5FC',
@@ -150,6 +151,7 @@ export function AppLayout() {
         })}
       </List>
 
+      {logoutError&&<Typography role="alert" color="error" sx={{p:2}}>Sign out failed. Please retry.</Typography>}
       <Divider />
       <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
         <Box sx={{ minWidth: 0 }}>
@@ -213,7 +215,7 @@ export function AppLayout() {
           px: { xs: 2, sm: 3, md: 4 },
         }}
       >
-        <StackHeader title={navItems.find(n => n.path !== '/app' && location.pathname.startsWith(n.path))?.label || 'Overview'} />
+        {location.pathname!=="/app" && <StackHeader title={navItems.find(n => n.path !== '/app' && location.pathname.startsWith(n.path))?.label || 'Overview'} />}
         <Suspense fallback={<LinearProgress />}>
           <Outlet />
         </Suspense>

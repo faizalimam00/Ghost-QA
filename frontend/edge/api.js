@@ -121,12 +121,12 @@ export async function handle(request,env,context){
     if(b.project_id&&!project)fail('Project not found.',404);
     if(project&&new URL(project.base_url).origin!==site.origin)fail('Target must match the project origin.');
     if(!project){const candidates=(await rows('SELECT data FROM projects WHERE user_id=? LIMIT 100',owner)).map(parse);project=candidates.find(p=>p.base_url===site.origin);if(!project){project=projectData({},site);await saveProject(project);}}
-    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['Cloudflare public HTML audit: JavaScript is not executed. No screenshots, visual QA, browser lab timings, AI or authenticated actions are measured.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
+    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['Cloudflare public HTML audit: JavaScript is not executed. Screenshots are available separately on demand. Visual QA, browser lab timings, AI and authenticated actions are unavailable.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
     await saveScan(scan);
     const job=async()=>{
       try{
         const max=mode==='deep'?Math.max(1,Math.min(5,Number(b.max_pages)||5)):1;
-        const excluded=Array.isArray(b.excluded_paths)?b.excluded_paths.filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,25):[];
+        const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
         const audit=await auditSite(site.href,max,excluded);
         scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
         scan.summary.site_map_edges=audit.pages.flatMap(p=>p.internal_links.map(l=>({from:p.url,to:l.url,source:'link'}))).slice(0,150);
@@ -139,8 +139,20 @@ export async function handle(request,env,context){
     context.waitUntil(job().catch(()=>{}));return json({scan:scanSummary(scan)},201);
   }
   if(path==='/dashboard/summary'&&method==='GET'){
-    const scans=await scanRows(),count=await first('SELECT COUNT(*) n FROM projects WHERE user_id=?',owner);
-    return json({metrics:{total_websites:count.n,completed_scans:scans.filter(s=>s.status==='completed').length,open_issues:0,critical_issues:0},quality_trends:[],recent_scans:scans.slice(0,8).map(scanSummary)});
+    const metrics=await first(`SELECT
+      (SELECT COUNT(*) FROM projects WHERE user_id=?) total_websites,
+      (SELECT COUNT(*) FROM scans WHERE user_id=? AND json_extract(data,'$.status')='completed') completed_scans,
+      (SELECT COUNT(*) FROM captures WHERE owner=? AND expires>?) captures,
+      (SELECT COALESCE(SUM(length(jpeg)),0) FROM captures WHERE owner=? AND expires>?) storage`,owner,owner,owner,Date.now(),owner,Date.now());
+    const results=await rows(`SELECT s.id, COUNT(c.value) checks,
+      SUM(CASE WHEN json_extract(c.value,'$.status')='review' THEN 1 ELSE 0 END) reviews
+      FROM scans s LEFT JOIN json_each(s.data,'$.pages') p
+      LEFT JOIN json_each(p.value,'$.dom_summary.seo.checks') c
+      WHERE s.user_id=? GROUP BY s.id`,owner);
+    metrics.checks=results.reduce((n,r)=>n+r.checks,0);
+    metrics.reviews=results.reduce((n,r)=>n+r.reviews,0);
+    const recent=(await rows('SELECT data FROM scans WHERE user_id=? ORDER BY created_at DESC LIMIT 20',owner)).map(parse);
+    return json({metrics,recent_scans:recent.map(s=>({...scanSummary(s),reviews:results.find(r=>r.id===s.id)?.reviews||0}))});
   }
   if(path==='/projects'){
     if(method==='GET')return json({projects:await Promise.all((await rows('SELECT data FROM projects WHERE user_id=? LIMIT 20',owner)).map(parse).map(hydrateProject))});

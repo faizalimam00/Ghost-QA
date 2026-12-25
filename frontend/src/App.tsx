@@ -5,7 +5,7 @@ import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
-import { LandingPage } from './pages/LandingPage';
+import { LandingPage, PricingPage } from './pages/LandingPage';
 import { apiRequest } from './services/api';
 import { useAppStore } from './stores/appStore';
 import { createGhostTheme } from './theme/theme';
@@ -102,6 +102,7 @@ export function App() {
                 <Routes>
                   <Route path="/" element={<LandingPage />} />
                   <Route path="/api-reference" element={<ApiReferencePage standalone />} />
+                  <Route path="/pricing" element={<PricingPage />} />
                   <Route path="/docs" element={<DocsPage standalone />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />

@@ -52,7 +52,7 @@ export function NewScanDialog({
   const [mode, setMode] = useState<'quick' | 'deep' | 'journey'>(initialMode);
   const [journeyPrompt, setJourneyPrompt] = useState('');
   const [selectedDevices, setSelectedDevices] = useState<string[]>(PRESET_DEVICES.map((d) => d.name));
-  const [maxPages, setMaxPages] = useState(8);
+  const [maxPages, setMaxPages] = useState(5);
   const [crawlDepth, setCrawlDepth] = useState(2);
   const [excludedPaths, setExcludedPaths] = useState('');
   const [enableAi, setEnableAi] = useState(true);
@@ -102,13 +102,14 @@ export function NewScanDialog({
     e.preventDefault();
     setError('');
     if (!targetUrl.trim()) {
-      setError('Enter an external or local website URL (e.g. https://example.com).');
+      setError('Enter a public HTTPS website URL (e.g. https://example.com).');
       return;
     }
     if (mode === 'journey' && journeyPrompt.trim().length < 5) {
       setError('Describe the user journey you want GhostQA to test.');
       return;
     }
+    if(!authorized){setError('Confirm that you have permission to test this website.');return;}
     mutation.mutate();
   };
 
@@ -145,7 +146,7 @@ export function NewScanDialog({
               >
                 <ToggleButton value="quick">Quick Scan</ToggleButton>
                 <ToggleButton value="deep">Deep Scan</ToggleButton>
-                <ToggleButton value="journey" disabled={htmlAudit}>User Journey</ToggleButton>
+                {!htmlAudit && <ToggleButton value="journey">User Journey</ToggleButton>}
               </ToggleButtonGroup>
             </Box>
 
@@ -170,7 +171,7 @@ export function NewScanDialog({
                     label="Max pages"
                     value={maxPages}
                     inputProps={{ min: 1, max: htmlAudit ? 5 : 25 }}
-                    onChange={(e) => setMaxPages(Number(e.target.value) || 8)}
+                    onChange={(e) => setMaxPages(Number(e.target.value) || 5)}
                   />
                 </Grid>
                 <Grid item xs={6}>
@@ -178,7 +179,7 @@ export function NewScanDialog({
                     fullWidth
                     type="number"
                     label="Crawl depth" disabled={htmlAudit}
-                    value={crawlDepth}
+                    value={htmlAudit?1:crawlDepth}
                     inputProps={{ min: 0, max: 4 }}
                     onChange={(e) => setCrawlDepth(Number(e.target.value) || 2)}
                   />
@@ -186,7 +187,7 @@ export function NewScanDialog({
               </Grid>
             )}
 
-            <Box>
+            {!htmlAudit && (            <Box>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
                 {htmlAudit ? "Browser devices (not used for HTML audits)" : "Target Devices"}
               </Typography>
@@ -207,6 +208,7 @@ export function NewScanDialog({
               </Stack>
             </Box>
 
+)}
             <TextField
               fullWidth
               label="Excluded path prefixes (optional)"
@@ -216,7 +218,7 @@ export function NewScanDialog({
             />
 
             <Stack spacing={0.25}>
-              <FormControlLabel
+{!htmlAudit && <>              <FormControlLabel
                 control={<Checkbox size="small" disabled={htmlAudit} checked={!htmlAudit && enableAi} onChange={(e) => setEnableAi(e.target.checked)} />}
                 label={
                   <Stack direction="row" spacing={0.75} alignItems="center">
@@ -229,7 +231,7 @@ export function NewScanDialog({
                 control={<Checkbox size="small" disabled={htmlAudit} checked={authenticatedMode} onChange={(e) => setAuthenticatedMode(e.target.checked)} />}
                 label={<Typography variant="caption">Sign in first using saved project login profile</Typography>}
               />
-              <FormControlLabel
+</>}              <FormControlLabel
                 control={<Checkbox size="small" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} />}
                 label={<Typography variant="caption">I am authorized to test this target website</Typography>}
               />

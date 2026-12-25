@@ -55,3 +55,14 @@ test('private screenshot access, expiry and account quota', async()=>{
  assert.equal((await req('/scans/s4/capture','DELETE',undefined,b.access_token)).status,200);
  assert.equal((await req('/scans/s4/capture','GET',undefined,b.access_token)).status,404);
 });
+test('dashboard counts real checks, reviews and storage for this owner only',async()=>{
+ const login=await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'});
+ const {access_token,user}=await login.json();
+ const data=JSON.stringify({id:'s1',status:'completed',pages:[{dom_summary:{seo:{checks:[{status:'pass'},{status:'review'}]}}}]});
+ sqlite.prepare('UPDATE scans SET data=? WHERE id=? AND user_id=?').run(data,'s1',user.id);
+ const response=await req('/dashboard/summary','GET',undefined,access_token);
+ const {metrics,recent_scans}=await response.json();
+ assert.equal(metrics.checks,2);assert.equal(metrics.reviews,1);assert.equal(metrics.storage,9999900);
+ assert.equal(recent_scans.find(s=>s.id==='s1').reviews,1);
+ assert.equal(recent_scans.some(s=>s.id==='s4'),false);
+});

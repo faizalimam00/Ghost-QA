@@ -1,3 +1,4 @@
+import {useAppStore} from '../stores/appStore';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -19,6 +20,7 @@ import { apiRequest } from '../services/api';
 import type { Project, ScanSummary, ViewportConfig } from '../types/api';
 
 export function ProjectDetailPage() {
+  const cloud=useAppStore(s=>s.htmlAudit);
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -176,7 +178,10 @@ export function ProjectDetailPage() {
       {errMsg && <Alert severity="error" sx={{ mb: 2 }}>{errMsg}</Alert>}
 
       <Grid container spacing={2.5}>
-        {/* Custom Viewports & Excluded Paths */}
+        {cloud ? <Grid item xs={12}><Stack spacing={2} sx={{bgcolor:'background.paper',p:3,borderRadius:3}}>
+          <Typography variant="h6">Scan scope</Typography><TextField label="Exclude linked paths" value={excludedText} onChange={e=>setExcludedText(e.target.value)} helperText="Separate path prefixes with commas, for example /account, /admin"/>
+          <Button sx={{alignSelf:'start'}} variant="contained" disabled={updateProjectMutation.isPending} onClick={()=>updateProjectMutation.mutate()}>Save changes</Button>
+        </Stack></Grid> : <>        {/* Custom Viewports & Excluded Paths */}
         <Grid item xs={12} md={6}>
           <Box sx={{ p: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
             <Typography variant="h6" sx={{ mb: 2 }}>
@@ -320,6 +325,7 @@ export function ProjectDetailPage() {
           </Box>
         </Grid>
 
+</>}
         {/* Project Scan History */}
         <Grid item xs={12}>
           <Box sx={{ p: 2.5, borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
@@ -351,7 +357,7 @@ export function ProjectDetailPage() {
                   </Box>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <StatusBadge status={s.status} />
-                    <ScoreDisplay score={s.quality_score} />
+                    {!cloud && <ScoreDisplay score={s.quality_score} />}
                   </Stack>
                 </Box>
               ))}

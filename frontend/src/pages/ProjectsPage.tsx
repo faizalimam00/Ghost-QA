@@ -56,7 +56,7 @@ export function ProjectsPage() {
         <Box>
           <Typography variant="h4">Projects</Typography>
           <Typography variant="body2" color="text.secondary">
-            Configure custom viewports, excluded routes, and encrypted test logins per website.
+            Manage your websites, excluded paths and scan history.
           </Typography>
         </Box>
         <Button variant="contained" startIcon={<FolderPlus size={16} />} onClick={() => setOpen(true)}>
@@ -91,7 +91,7 @@ export function ProjectsPage() {
                     {p.base_url}
                   </Typography>
                 </Box>
-                <ScoreDisplay score={p.latest_scan?.quality_score ?? null} />
+                {p.latest_scan?.quality_score != null && <ScoreDisplay score={p.latest_scan.quality_score} />}
               </Stack>
               <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1.5 }}>
                 {p.latest_scan ? <StatusBadge status={p.latest_scan.status} /> : <Typography variant="caption" color="text.secondary">No scans yet</Typography>}
