@@ -82,9 +82,9 @@ export async function runDueMonitors(db,limit=3,verify=verifySite,probe=monitorP
   await write(db,'DELETE FROM qa_monitor_runs WHERE project=? AND owner=? AND id NOT IN (SELECT id FROM qa_monitor_runs WHERE project=? AND owner=? ORDER BY checked DESC LIMIT 30)',m.project,m.owner,m.project,m.owner);
  }
 }
-const providerUrls={openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',groq:'https://api.groq.com/openai/v1/chat/completions'};
+const providerUrls={openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',groq:'https://api.groq.com/openai/v1/chat/completions',deepseek:'https://api.deepseek.com/v1/chat/completions',gemini:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'};
 export const providerNames=Object.keys(providerUrls);
-async function requestAi({provider,model,key,evidence,system},fetcher=fetch){
+export async function requestAi({provider,model,key,evidence,system},fetcher=fetch){
  const url=providerUrls[provider];
  if(!Object.hasOwn(providerUrls,provider)||typeof url!=='string'||typeof key!=='string'||key.length<8||key.length>512||/\s/.test(key)||typeof model!=='string'||!/^[-A-Za-z0-9_.:/]{1,128}$/.test(model))throw Object.assign(new Error('Choose a supported provider, model ID and API key.'),{status:400});
  const res=await fetcher(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(18000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(evidence).slice(0,14000)}],max_tokens:1200})});

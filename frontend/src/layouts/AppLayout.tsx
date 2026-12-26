@@ -21,7 +21,6 @@ import {
   Activity,
   BookOpen,
   Code2,
-  Search,
   Bot,
   FlaskConical,
   FolderKanban,
@@ -57,12 +56,13 @@ export function AppLayout() {
     { label: 'Dashboard', path: '/app', icon: <LayoutDashboard size={17} strokeWidth={1.6} /> },
     { label: 'Projects', path: '/app/projects', icon: <FolderKanban size={17} strokeWidth={1.6} /> },
     { label: 'Scans', path: '/app/scans', icon: <Activity size={17} strokeWidth={1.6} /> },
-    { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
+
     { label: 'Privacy policy generator', path: '/app/privacy', icon: <BookOpen size={17} /> },
-    { label: 'robots.txt generator', path: '/app/robots', icon: <Code2 size={17} /> },
+    { label: 'Discovery toolkit', path: '/app/robots', icon: <Code2 size={17} /> },
     { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
     { label: 'AI Providers', path: '/app/settings/ai', icon: <Bot size={17} strokeWidth={1.6} /> },
-    { label: 'API reference', path: '/app/api-reference', icon: <Code2 size={17} /> },
+    { label: 'AI analysis', path: '/app/ai', icon: <Bot size={17} /> },
+    { label: 'API & tokens', path: '/app/api-reference', icon: <Code2 size={17} /> },
     { label: 'Docs & Guides', path: '/app/docs', icon: <BookOpen size={17} strokeWidth={1.6} /> },
   ];
 
@@ -116,7 +116,7 @@ export function AppLayout() {
       </Box>
 
       <List sx={{ px: 1.25, flex: 1 }}>
-        {navItems.filter(item => !htmlAudit || !["/app/settings/ai"].includes(item.path)).map((item) => {
+        {navItems.filter(item => htmlAudit ? item.path!=="/app/settings/ai" : item.path!=="/app/ai").map((item) => {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'
