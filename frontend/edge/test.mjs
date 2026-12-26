@@ -158,7 +158,7 @@ test('Google OAuth authenticates verified identities, blocks replay and protects
  let identity={sub:'google-123',email:'admin@gmail.com',email_verified:true,name:'Admin'};
  let exchanges=0;
  global.fetch=async(url,init)=>{
-   if(url==='https://oauth2.googleapis.com/token'){exchanges++;assert.equal(init.body.get('client_secret'),'test-secret');assert.equal(init.body.get('redirect_uri'),origin+'/api/v1/auth/google/callback');assert.ok(init.body.get('code_verifier').length>=43);return Response.json({access_token:'mock-access'});}
+   if(url==='https://oauth2.googleapis.com/token'){exchanges++;const form=new URLSearchParams(init.body);assert.equal(form.get('client_secret'),'test-secret');assert.equal(form.get('redirect_uri'),origin+'/api/v1/auth/google/callback');assert.ok(form.get('code_verifier').length>=43);return Response.json({access_token:'mock-access'});}
    if(url==='https://openidconnect.googleapis.com/v1/userinfo'){assert.equal(init.headers.Authorization,'Bearer mock-access');return Response.json(identity);}
    throw new Error('Unexpected outbound request');
  };
