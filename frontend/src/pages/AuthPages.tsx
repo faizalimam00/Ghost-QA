@@ -34,6 +34,13 @@ function GoogleSignIn(){
  </Stack>;
 }
 
+function PolicyLinks(){
+ return <Typography variant="caption" color="text.secondary" component="div" sx={{textAlign:'center',mt:2,lineHeight:1.7}}>
+  <Link href="/privacy-policy" color="inherit">Privacy Policy</Link>{' · '}
+  <Link href="/terms-and-conditions" color="inherit">Terms &amp; Conditions</Link>
+ </Typography>;
+}
+
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
@@ -143,6 +150,7 @@ export function LoginPage() {
             Create an account
           </Link>
         </Typography></>}
+        <PolicyLinks/>
       </Box>
     </Box>
   );
@@ -254,6 +262,7 @@ export function RegisterPage() {
             Sign in
           </Link>
         </Typography></>}
+        <PolicyLinks/>
       </Box>
     </Box>
   );
