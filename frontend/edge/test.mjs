@@ -40,13 +40,15 @@ test('private screenshot access, expiry and account quota', async()=>{
  const a=await login('a@example.com'),b=await login('b@example.com');
  const {readFileSync}=await import('node:fs');
  const insert=readFileSync('../renderer/index.js','utf8').match(/\x60(INSERT OR IGNORE INTO captures[\s\S]*?)\x60/)[1];
- const add=(id,user,n,expires=Date.now()+60000)=>{
+ const add=(id,user,n,expires=Date.now()+60000,unlimited=0)=>{
  sqlite.prepare('INSERT INTO scans VALUES(?,?,?,?,?)').run(id,user,'p','2026',JSON.stringify({id,status:'completed',config:{}}));
- return sqlite.prepare(insert).run(id,user,expires,new Uint8Array(n),id,user,user,Date.now(),n).changes;
+ return sqlite.prepare(insert).run(id,user,expires,new Uint8Array(n),id,user,unlimited,user,Date.now(),n).changes;
  };
  assert.equal(add('s1',a.user.id,100),1);
  assert.equal(add('s2',a.user.id,9999900),1);
  assert.equal(add('s3',a.user.id,1),0);
+ assert.equal(add('sDev',a.user.id,1,Date.now()+60000,1),1);
+ sqlite.prepare('DELETE FROM captures WHERE scan=?').run('sDev');
  assert.equal(add('s4',b.user.id,150),1);
  assert.equal((await req('/scans/s1/capture','GET',undefined,b.access_token)).status,404);
  assert.equal((await req('/scans/s1/capture','GET',undefined,a.access_token)).status,200);
@@ -99,4 +101,15 @@ test('deep scan starts one render, quick skips it and mobile bytes stay separate
      assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],expected);
    }
  }
+});
+
+test('release gate endpoint enforces ownership, matching targets and earlier baselines',async()=>{
+ const login=async(email,password)=>(await (await req('/auth/login','POST',{email,password})).json());
+ const a=await login('a@example.com','long-password-123'),b=await login('b@example.com','long-password-456');
+ const insert=(id,owner,created,status)=>{const scan={id,project_id:'gate-project',target_url:'https://example.com/',created_at:created,status:'completed',mode:'deep',pages_tested:1,pages_discovered:1,pages:[{url:'https://example.com/',dom_summary:{quality:[{group:'Links',name:'Home',priority:'High',status}]}}]};sqlite.prepare('INSERT INTO scans VALUES(?,?,?,?,?)').run(id,owner,scan.project_id,created,JSON.stringify(scan));};
+ insert('gate-old',a.user.id,'2026-01-01','pass');insert('gate-new',a.user.id,'2026-01-02','review');insert('gate-other',b.user.id,'2026-01-01','pass');
+ const res=await req('/scans/gate-new/release-gate?baseline=gate-old','GET',undefined,a.access_token);
+ assert.equal(res.status,200);assert.equal((await res.json()).status,'fail');
+ assert.equal((await req('/scans/gate-new/release-gate?baseline=gate-other','GET',undefined,a.access_token)).status,400);
+ assert.equal((await req('/scans/gate-new/release-gate?baseline=gate-old','GET',undefined,b.access_token)).status,404);
 });

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, Chip, Divider, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { Download, Copy } from 'lucide-react';
+import {buildRobots} from '../utils/robots';
 import type { ScanDetail } from '../types/api';
 
 type Check = { name: string; status: 'pass' | 'review'; evidence: string; recommendation: string };
@@ -14,7 +15,7 @@ function safeText(text: string) { return text.replace(/[\r\n\[\]<>]/g, ' ').trim
 export function SeoReport({ scan }: { scan: ScanDetail }) {
   const [pageId, setPageId] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [excluded, setExcluded] = useState('/admin/\n/account/');
+  const [excluded, setExcluded] = useState('');
   const [sitemap, setSitemap] = useState(false);
   const pages = scan.pages.filter(p => getSeo(p)?.checks?.length);
   const page = pages.find(p => p.id === pageId) || pages[0];
@@ -24,7 +25,7 @@ export function SeoReport({ scan }: { scan: ScanDetail }) {
     let origin = '';
     try { origin = new URL(scan.target_url).origin; } catch { return { robots: '', llms: '' }; }
     const paths = excluded.split(/\r?\n/).map(x => x.trim()).filter(x => /^\/[A-Za-z0-9_./*%-]*$/.test(x));
-    const robots = ['User-agent: *', 'Allow: /', ...paths.map(p => 'Disallow: ' + p), ...(sitemap ? ['Sitemap: ' + origin + '/sitemap.xml'] : [])].join('\n') + '\n';
+    const robots = buildRobots(excluded,'',sitemap?origin+'/sitemap.xml':'').file;
     const publicPages = scan.pages.filter(p => {
       try { const u = new URL(p.url); return u.origin === origin && !u.search && !u.hash && !paths.some(path => u.pathname.startsWith(path.replace(/\*.*$/, ''))) && p.status_code && p.status_code >= 200 && p.status_code < 300 && getSeo(p)?.checks?.some(c => c.name === 'Indexing directive' && c.status === 'pass'); } catch { return false; }
     });
@@ -43,7 +44,7 @@ export function SeoReport({ scan }: { scan: ScanDetail }) {
     <Box><Typography variant="h5">Discovery files</Typography><Typography color="text.secondary" variant="body2">Generate drafts from this scan. Review exclusions and deploy at the website root. robots.txt is not access control; llms.txt is an optional convention.</Typography></Box>
     {discovery.length > 0 && <Paper sx={{p:2.5}}><Typography variant="h6" sx={{mb:1.5}}>Live file checks</Typography><Stack spacing={1}>{discovery.map(f=><Stack key={f.path} direction="row" justifyContent="space-between" alignItems="center"><Typography className="mono">{f.path}</Typography><Chip size="small" variant="outlined" color={f.available?"success":"warning"} label={f.available?"Available":f.status?"HTTP "+f.status+(f.status===200?" · unexpected content type":""):"Not reachable"}/></Stack>)}</Stack></Paper>}
     <Paper sx={{ p: 2.5 }}><Stack spacing={2}><TextField multiline minRows={2} label="Disallowed path prefixes (one per line)" value={excluded} onChange={e => setExcluded(e.target.value)} helperText="Use ordinary URL paths beginning with /. Review all sensitive paths."/><label><input type="checkbox" checked={sitemap} onChange={e => setSitemap(e.target.checked)}/> Include /sitemap.xml (only if it exists)</label></Stack><Divider sx={{ my: 2 }}/>
-      {([['robots.txt', files.robots], ['llms.txt', files.llms]] as const).map(([name, value]) => <Box key={name} sx={{ mb: 3 }}><Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap"><Typography variant="h6">{name}</Typography><Stack direction="row"><Button startIcon={<Copy size={15}/>} onClick={()=>copy(value)}>Copy</Button><Button startIcon={<Download size={15}/>} onClick={()=>download(name,value)}>Download</Button></Stack></Stack><Box component="pre" sx={{ p: 2, bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '.82rem' }}>{value}</Box></Box>)}
+      {([['robots.txt', files.robots], ['llms.txt', files.llms]] as const).map(([name, value]) => <Box key={name} sx={{ mb: 3 }}><Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap"><Typography variant="h6">{name}</Typography><Stack direction="row"><Button startIcon={<Copy size={15}/>} disabled={!value} onClick={()=>copy(value)}>Copy</Button><Button startIcon={<Download size={15}/>} disabled={!value} onClick={()=>download(name,value)}>Download</Button></Stack></Stack><Box component="pre" sx={{ p: 2, bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '.82rem' }}>{value||"Correct invalid rules or use the dedicated robots.txt generator for a site-wide block."}</Box></Box>)}
       {feedback && <Alert severity="info">{feedback}</Alert>}
     </Paper>
   </Stack>;

@@ -39,6 +39,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  const id=baseline||candidates.find(s=>s.id===scan.baseline_scan_id)?.id||candidates[0]?.id;
  const previous=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:tab===2&&!!id});
  const old=previous.data?.scan;
+ const gate=useQuery({queryKey:['release-gate',scan.id,id],queryFn:()=>apiRequest<{status:string;scope:string;new_findings:unknown[];fixed:unknown[];unverified:unknown[];unchecked:number}>(path+'/release-gate?baseline='+encodeURIComponent(id!)),enabled:tab===2&&!!id});
  const current=checks(scan);
  const before=old?checks(old):[];
  const metrics=shot?.report?.[device];
@@ -58,7 +59,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <Box sx={row}><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
  <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
- {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
+ {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length+' / '+scan.pages_discovered,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
  {scan.pages.some(p=>p.dom_summary.quality!=null)&&tab!==4&&<Box sx={row}><Typography variant="body2">Source quality · {scan.pages.flatMap(p=>(p.dom_summary.quality||[]) as ResultStatus[]).filter(c=>c.status==='review').length} to review</Typography><Button onClick={()=>setTab(4)}>View quality checks</Button></Box>}
  <Tabs variant="scrollable"  allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
  {['Visual inspector','Performance & site map','Compare scans','SEO & discovery','Quality checks'].map(l=><Tab key={l} label={l}/>)}</Tabs>
@@ -80,7 +81,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <Typography variant="body2" color="text.secondary">{c.detail}</Typography>{!c.pass&&<Typography variant="body2">{c.fix}</Typography>}
  {c.rect&&<Button size="small" onClick={()=>select(selected===c.name?'':c.name)}>{selected===c.name?'Hide highlight':'Locate first example'}</Button>}</Box>)}
  {metrics&&<Button onClick={copy}>Copy visual QA prompt</Button>}<Typography role="status" variant="body2">{message}</Typography></Paper></Box>}
- <Box sx={row}><Typography variant="body2">{(Number(scan.config.storage||0)/1e6).toFixed(2)} / 10 MB · {shot?'Expires '+new Date(shot.expires).toLocaleString():'Private previews expire in four days'}</Typography>
+ <Box sx={row}><Typography variant="body2">{(Number(scan.config.storage||0)/1e6).toFixed(2)} {scan.config.capture_unlimited?'MB (development mode)':'/ 10 MB'} · {shot?'Expires '+new Date(shot.expires).toLocaleString():'Private previews expire in four days'}</Typography>
  {!!scan.config.renderer&&<Button disabled={waiting} color={shot?'error':'primary'} variant="outlined" onClick={()=>{if(!shot||window.confirm('Delete this scan’s saved previews?'))action.mutate()}}>{shot?'Delete previews':'Capture screenshots'}</Button>}</Box></>}
  {tab===4&&<QualityReport scan={scan}/>}
  {tab===1&&<Paper sx={{p:3}}>
@@ -98,6 +99,12 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
  {previous.isLoading&&<LinearProgress/>}{previous.isError&&<Alert severity="error">Earlier report unavailable.</Alert>}
  {old&&<Paper sx={{p:2}}>
+ {gate.isLoading&&<LinearProgress/>}
+ {gate.isError&&<Alert severity="warning">Release gate unavailable for this comparison.</Alert>}
+ {gate.data&&<Alert sx={{mb:2}} severity={gate.data.status==='pass'?'success':gate.data.status==='fail'?'error':'warning'}>
+ <Typography fontWeight={700}>Release gate: {gate.data.status}</Typography>
+ {gate.data.new_findings.length} newly detected · {gate.data.fixed.length} verified passes · {gate.data.unverified.length+gate.data.unchecked} coverage gaps. {gate.data.scope}
+ </Alert>}
  <QualityChanges old={old} scan={scan}/>
  {old.config.capture&&shot?<VisualChanges key={old.id+scan.id} before={old.id} after={scan.id} mobile={!!(old.config.capture as Shot).report?.mobile&&!!shot.report?.mobile}/>:<Alert severity="info" sx={{mb:2}}>Visual comparison requires two unexpired captures. Open each report to capture missing previews.</Alert>}<Typography variant="h6">Search checks · earlier → current</Typography>
  {current.map(c=>{const prior=before.find(b=>b.name===c.name&&b.url===c.url);return <Box key={c.url+c.name} sx={{...row,py:1,borderBottom:1,borderColor:'divider'}}><Box>{c.name}<Typography variant="caption" display="block">{c.url}</Typography></Box><Typography color={!prior||prior.status===c.status?'text.secondary':c.status==='pass'?'success.main':'warning.main'}>{prior?.status||'Unchecked'} → {c.status}</Typography></Box>})}
