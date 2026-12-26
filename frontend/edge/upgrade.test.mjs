@@ -78,3 +78,17 @@ test('AI scan prompt is fixed and evidence is bounded; provider key is only in a
  });
  assert.equal(result,'Review observed title.');
 });
+test('crawler checkbox rules are allowlisted, deduplicated and isolated from wildcard rules',async()=>{
+ const {discoveryFiles}=await import('../src/utils/discovery.ts');
+ const f=discoveryFiles('https://example.com',['/','/blog'],'/drafts/','/drafts/public/',true,false,{blockedBots:['GPTBot','GPTBot','OAI-SearchBot','\nDisallow: /'],crawlDelay:5,customSitemap:'https://example.com/custom.xml'});
+ assert.match(f.robots,/User-agent: \*\nAllow: \/drafts\/public\/\nDisallow: \/drafts\/\nCrawl-delay: 5/);
+ assert.match(f.robots,/Sitemap: https:\/\/example.com\/custom.xml/);
+ assert.match(f.robots,/User-agent: GPTBot\nUser-agent: OAI-SearchBot\nDisallow: \/\n$/);
+ assert.equal(f.robots.match(/User-agent: GPTBot/g).length,1);
+ assert.doesNotMatch(f.robots,/User-agent: Googlebot/);
+ assert.equal(f.count,2);
+ const cleared=discoveryFiles('https://example.com',['/'],'','',true,false,{blockedBots:[]});
+ assert.equal(cleared.robots,'User-agent: *\nDisallow:\n\nSitemap: https://example.com/sitemap.xml\n');
+ assert.equal(discoveryFiles('https://example.com',['/'],'','',true,false,{customSitemap:'javascript:alert(1)'}).robots,'');
+ assert.match(discoveryFiles('https://example.com',['/'],'','',true,false,true).robots,/User-agent: GPTBot\nUser-agent: Google-Extended\nDisallow: \//);
+});
