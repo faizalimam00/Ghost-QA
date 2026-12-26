@@ -12,7 +12,7 @@ import type {ScanDetail,ScanSummary} from '../types/api';
 type ResultStatus={status:string};
 type Finding={name:string;pass:boolean;detail:string;fix:string;rect?:Record<string,number>};
 type Device='desktop'|'mobile';
-type Shot={expires:number;report?:{runtime?:Record<string,number>}&Record<Device,{dom:number;checks:Finding[];width:number;height:number}>};
+type Shot={expires:number;report?:{runtime?:Record<string,number>}&Record<Device,{buttons?:{visible:number;disabled:number;unnamed:number};dom:number;checks:Finding[];width:number;height:number}>};
 function checks(s:ScanDetail){
  return s.pages.flatMap(p=>((p.dom_summary.seo as {checks?:{name:string;status:string}[]})?.checks||[]).map(c=>({...c,url:p.url})));
 }
@@ -55,6 +55,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  if(scan.status!=='completed')return <Stack spacing={2}><Typography component="h1" variant="h5">{scan.target_url}</Typography>
  {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel scan</Button>{cancel.error&&<Alert severity="error">{cancel.error.message}</Alert>}</>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
  <Button component={Link} to="/app/scans">Scan history</Button></Stack>;
+ if(scan.mode==='quick')return <Paper sx={{p:3}}><Stack spacing={2}><Typography variant="h5" component="h1">Availability report</Typography><Typography>{scan.target_url}</Typography><Typography>HTTP {scan.pages[0]?.status_code??'unknown'} · {scan.pages[0]?.load_time_ms??'—'} ms to response headers</Typography><Typography color="text.secondary">Choose Deep Scan for SEO, visual inspection and repair instructions.</Typography><Button component={Link} to="/app">Open workspace</Button></Stack></Paper>;
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
  <Box sx={row}><Box><Typography component="h1" variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
  <Box sx={row}><ReportActions scan={scan}/><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
@@ -100,6 +101,12 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
  {previous.isLoading&&<LinearProgress/>}{previous.isError&&<Alert severity="error">Earlier report unavailable.</Alert>}
  {old&&<Paper sx={{p:2}}>
+ {(['desktop','mobile'] as const).map(view=>{
+ const earlier=(old.config.capture as Shot|undefined)?.report?.[view]?.buttons;
+ const latest=shot?.report?.[view]?.buttons;
+ if(!earlier||!latest)return null;
+ return <Box key={view} sx={{mb:2}}><Typography variant="h6">{view} button regression review</Typography><Typography>Visible {earlier.visible} → {latest.visible} · Disabled {earlier.disabled} → {latest.disabled} · Unnamed {earlier.unnamed} → {latest.unnamed}</Typography><Typography variant="caption">Compare the same page state before treating a count change as a regression.</Typography></Box>
+ })}
  <QualityChanges old={old} scan={scan}/>
  {old.config.capture&&shot?<VisualChanges key={old.id+scan.id} before={old.id} after={scan.id} mobile={!!(old.config.capture as Shot).report?.mobile&&!!shot.report?.mobile}/>:<Alert severity="info" sx={{mb:2}}>Visual comparison requires two unexpired captures. Open each report to capture missing previews.</Alert>}<Typography variant="h6">Search checks · earlier → current</Typography>
  {current.map(c=>{const prior=before.find(b=>b.name===c.name&&b.url===c.url);return <Box key={c.url+c.name} sx={{...row,py:1,borderBottom:1,borderColor:'divider'}}><Box>{c.name}<Typography variant="caption" display="block">{c.url}</Typography></Box><Typography color={!prior||prior.status===c.status?'text.secondary':c.status==='pass'?'success.main':'warning.main'}>{prior?.status||'Unchecked'} → {c.status}</Typography></Box>})}

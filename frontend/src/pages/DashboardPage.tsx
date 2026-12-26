@@ -1,3 +1,4 @@
+import {ReleaseReview} from '../components/ReleaseReview';
 import {useEffect,useState} from 'react';
 import {Alert,Box,Button,LinearProgress,MenuItem,Paper,Stack,TextField,Typography} from '@mui/material';
 import {useQuery} from '@tanstack/react-query';
@@ -27,7 +28,7 @@ export function DashboardPage(){
  const scores=completed.filter(s=>s.quality_score!=null);
  const average=scores.length?Math.round(scores.reduce((n,s)=>n+s.quality_score!,0)/scores.length):null;
  const reviewCount=(s:Row)=>htmlAudit?(s.reviews||0)+(s.quality_reviews||0):s.issues_count;
- const latest=completed[0];
+ const latest=completed.find(s=>s.mode==='deep');
  const preview=useQuery({queryKey:['scan-detail',latest?.id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+latest?.id),enabled:!!latest?.id});
  const report=preview.data?.scan;
  const cloudCapture=report?.config.capture as {expires?:number}|undefined;
@@ -50,6 +51,7 @@ export function DashboardPage(){
  <section><span>{htmlAudit?<Camera size={16}/>:<ShieldAlert size={16}/>} {htmlAudit?'Preview storage':'Open issues'}</span><strong>{htmlAudit?(m.storage===undefined?'—':(m.storage/1000000).toFixed(2)+' MB'):format(m.open_issues)}</strong><small>{htmlAudit?format(m.captures)+' sets · 10 MB limit':format(m.critical_issues)+' critical issues'}</small></section>
  </div>
  {rows.some(active)&&<Paper className="active-scans" sx={{p:2}}><Stack direction="row" alignItems="center" gap={1}><Activity size={18}/><h2>Active scans</h2></Stack>{rows.filter(active).map(s=><Box key={s.id} sx={{mt:2}}><div className="overview-row"><Link to={'/app/scans/'+s.id}>{s.target_url}</Link><StatusBadge status={s.status}/></div><LinearProgress aria-label={'Scan '+s.status} sx={{mt:1}}/><Typography variant="caption" color="text.secondary">{s.pages_tested} pages tested · {s.checks_completed} checks recorded</Typography></Box>)}</Paper>}
+ <ReleaseReview runs={rows} start={()=>setOpen(true)}/>
  <div className="overview-grid">
  <section><div className="overview-row"><h2>{htmlAudit?'Recent check results':'Recent quality scores'}</h2><Link to={htmlAudit?'/app/seo':'/app/scans'}>Explore reports <ArrowUpRight size={14}/></Link></div>
  {completed.filter(s=>htmlAudit?s.checks_completed>0:s.quality_score!=null).slice(0,6).map(s=>{
@@ -61,7 +63,7 @@ export function DashboardPage(){
  {reviewing.slice(0,4).map(s=><Link className="overview-review" key={s.id} to={'/app/scans/'+s.id}><Globe2 size={15}/><b>{s.target_url}</b><span>{reviewCount(s)}</span><ArrowUpRight size={14}/></Link>)}
  {!reviewing.length&&<p className="overview-empty">No findings in recent completed audits.</p>}
  </section></div>
- {latest&&<section className="overview-preview"><div className="overview-row"><h2>Latest completed audit</h2><Link to={'/app/scans/'+latest.id}>Open visual inspector <ArrowUpRight size={14}/></Link></div><div className="overview-preview-grid"><div><b>{latest.target_url}</b><small>{date(latest.created_at)} · {latest.mode} scan</small><p>{latest.pages_tested} pages tested · {latest.checks_completed} checks recorded</p>{report?.pages[0]?.load_time_ms!=null&&<p>First audited page response: <b>{report.pages[0].load_time_ms} ms</b></p>}<Link to={'/app/scans/'+latest.id}>View evidence and recommendations <ArrowUpRight size={14}/></Link></div>{image?<Link to={'/app/scans/'+latest.id} className="overview-preview-image"><img src={image} alt={'Saved screenshot of '+latest.target_url} loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/></Link>:<div className="overview-empty">{preview.isFetching?'Loading report…':preview.isError?'Preview unavailable.':'No saved screenshot for this audit.'}</div>}</div></section>}
+ {latest&&<section className="overview-preview"><div className="overview-row"><h2>Latest deep scan</h2><Link to={'/app/scans/'+latest.id}>Open visual inspector <ArrowUpRight size={14}/></Link></div><div className="overview-preview-grid"><div><b>{latest.target_url}</b><small>{date(latest.created_at)} · {latest.mode} scan</small><p>{latest.pages_tested} pages tested · {latest.checks_completed} checks recorded</p>{report?.pages[0]?.load_time_ms!=null&&<p>First audited page response: <b>{report.pages[0].load_time_ms} ms</b></p>}<Link to={'/app/scans/'+latest.id}>View evidence and recommendations <ArrowUpRight size={14}/></Link></div>{image?<Link to={'/app/scans/'+latest.id} className="overview-preview-image"><img src={image} alt={'Saved screenshot of '+latest.target_url} loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/></Link>:<div className="overview-empty">{preview.isFetching?'Loading report…':preview.isError?'Preview unavailable.':'No saved screenshot for this audit.'}</div>}</div></section>}
  <section><div className="overview-row overview-history-header"><h2>Recent scans</h2><Stack direction={{xs:'column',sm:'row'}} gap={1} sx={{width:{xs:'100%',sm:'auto'}}}><TextField label="Search websites" size="small" value={search} onChange={e=>setSearch(e.target.value)} InputProps={{endAdornment:<Search size={16}/>}}/><TextField select label="Status" size="small" value={status} onChange={e=>setStatus(e.target.value)} sx={{minWidth:125}}>{['all','completed','running','queued','failed','cancelled'].map(s=><MenuItem key={s} value={s}>{s==='all'?'All statuses':s[0].toUpperCase()+s.slice(1)}</MenuItem>)}</TextField></Stack></div>
  <div className="overview-table"><div className="overview-table-head"><span>Website</span><span>Last activity</span><span>Mode</span><span>Status</span><span>{htmlAudit?'Reviews':'Score'}</span><span/></div>
  {recent.slice(0,8).map(s=><Link className="overview-table-row" key={s.id} to={'/app/scans/'+s.id}><div><b>{s.target_url}</b><small>{s.pages_tested} pages · {s.checks_completed} checks</small></div><span>{date(s.created_at)}</span><span className="scan-mode">{s.mode}</span><StatusBadge status={s.status}/><span>{htmlAudit?(s.status==='completed'?reviewCount(s):'—'):<ScoreDisplay score={s.quality_score}/>}</span><ArrowUpRight size={16}/></Link>)}</div>

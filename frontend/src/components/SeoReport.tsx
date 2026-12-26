@@ -40,7 +40,7 @@ export function SeoReport({ scan }: { scan: ScanDetail }) {
     const schema=JSON.stringify({'@context':'https://schema.org','@type':'WebPage',url,name:title,description:desc},null,2).replace(/</g,'\\u003c');
     return { robots, xml, meta, schema, llms: '# ' + new URL(origin).hostname + '\n\n> Public pages observed during the website audit. Review before publishing.\n\n## Pages\n\n' + links.join('\n') + '\n' };
   }, [scan, excluded, sitemap, pageId]);
-  if (scan.authenticated_mode || scan.mode === 'journey') return <Alert severity="info">Discovery files and SEO checks are available only for public quick and deep scans. Run a new public scan.</Alert>;
+  if (scan.authenticated_mode || scan.mode !== 'deep') return <Alert severity="info">Discovery files and SEO checks are available only for public deep scans. Run a new public scan.</Alert>;
   if (!pages.length) return <Alert severity="info">No SEO observations are available yet. Run a new quick or deep scan with the updated worker.</Alert>;
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); setFeedback('Copied to clipboard.'); } catch { setFeedback('Clipboard unavailable. Use Download instead.'); } };
   return <Stack spacing={3}>

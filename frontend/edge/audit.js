@@ -76,8 +76,14 @@ async function inspect(url,depth,observation={}) {
   const links=new Map(); const root=new URL(finalUrl);
   if(!/text\/html|application\/xhtml\+xml/i.test(type)){await res.body?.cancel();throw new Error('Target did not return HTML.');}
   const html=await boundedText(res);
+  let maintenanceComments=0, environmentReferences=0;
+  // Only retain category counts. Never store comment text, paths or credential values.
   const review=sourceReview();
   await review.attach(new HTMLRewriter())
+    .onDocument({comments(comment){
+      if(/\b(?:TODO|FIXME|HACK)\b/i.test(comment.text))maintenanceComments++;
+      if(/(?:^|[\s/'"])\.env(?:\b|$)/i.test(comment.text))environmentReferences++;
+    }})
     .on('html',{element(e){m.language=(e.getAttribute('lang')||'').slice(0,40);}})
     .on('title',{text(t){m.title=(m.title+t.text).slice(0,500);}})
     .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);const property=(e.getAttribute('property')||'').toLowerCase();if(property==='og:title')m.og_title=v;if(property==='og:description')m.og_description=v;if(property==='og:image')m.og_image=v;if(n==='twitter:card')m.twitter_card=v;if(n==='viewport')m.viewport=v;if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
@@ -88,10 +94,18 @@ async function inspect(url,depth,observation={}) {
     .on('a[href]',{element(e){if(links.size>=100)return;try{const u=new URL(e.getAttribute('href'),root);u.hash='';if(u.origin===root.origin&&!u.search&&u.href!==root.href&&u.href.length<=1800&&!/\.(pdf|zip|png|jpg|jpeg|svg|webp|mp4|css|js|xml|txt)$/i.test(u.pathname)&&!/(?:^|\/)(logout|signout|delete|remove|admin|account|checkout|cart|api|auth)(?:\/|$)/i.test(u.pathname))links.set(u.href,{url:u.href,text:'',source:'link'});}catch{}}})
     .transform(new Response(html,{headers:{'content-type':'text/html'}})).text();
   m.title=m.title.trim();m.description=m.description.trim();
-  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality:[...review.finish(ttfb,new TextEncoder().encode(html).length),result('Links','Redirect hops',redirectCount<=1,redirectCount+' same-origin redirect hops','Use final destination URLs and avoid unnecessary redirect chains.','Low'),...securityChecks(res.headers,finalUrl,html)],seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
+  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality:[...review.finish(ttfb,new TextEncoder().encode(html).length),result('Links','Redirect hops',redirectCount<=1,redirectCount+' same-origin redirect hops','Use final destination URLs and avoid unnecessary redirect chains.','Low'),...securityChecks(res.headers,finalUrl,html),
+      ...(maintenanceComments?[result('Release hygiene','Public maintenance comments',false,maintenanceComments+' source comments contain maintenance markers','Inspect the original template. Remove obsolete notes before publishing.','Low')]:[]),
+      ...(environmentReferences?[result('Security','Environment file references in comments',false,environmentReferences+' comments mention an environment filename','Review the build output locally. Remove internal notes and exclude environment files from public artifacts. A reference alone does not establish exposure.')]:[])],seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
 }
-export async function auditSite(target,maxPages,excluded=[]) {
+export async function auditSite(target,maxPages,excluded=[],mode="deep") {
   const root=normalizeTarget(target); await checkPublicHost(root.hostname);
+  if(mode==='quick'){
+    const {res,url,ttfb}=await requestPublic(root.href);
+    await res.body?.cancel();
+    const check=result('Availability','HTTP response',res.ok,'HTTP '+res.status,'Review the public entry point and its redirect configuration.');
+    return {discovered:1,errors:[],pages:[{id:crypto.randomUUID(),url,status_code:res.status,load_time_ms:ttfb,title:'',internal_links:[],performance:{http_response_ms:ttfb},dom_summary:{seo:{checks:[]},quality:[check]}}]};
+  }
   const first=await inspect(root.href,0); const pages=[first]; const visited=new Set([first.url]);const errors=[];
   const paths=first.internal_links.filter(l=>!excluded.some(x=>new URL(l.url).pathname.startsWith(x))).slice(0,maxPages-1);
   const observed=paths.map(()=>({}));

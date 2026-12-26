@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Alert,Button,Chip,LinearProgress,MenuItem,Paper,Stack,TextField,Typography} from '@mui/material';
+import {Alert,Box,Button,Chip,LinearProgress,MenuItem,Paper,Stack,TextField,Typography} from '@mui/material';
 import {useQuery} from '@tanstack/react-query';
 import {Link} from 'react-router-dom';
 import {reportFindings,fixPrompt,downloadText} from '../components/reportTools';
@@ -8,7 +8,7 @@ import type {ScanDetail,ScanSummary} from '../types/api';
 export function SecurityPage(){
  const list=useQuery({queryKey:['security-scans'],queryFn:()=>apiRequest<{scans:ScanSummary[]}>('/api/v1/scans')});
  const [selected,setSelected]=useState(''),[severity,setSeverity]=useState('all'),[search,setSearch]=useState('');
- const scans=(list.data?.scans||[]).filter(s=>s.status==='completed'&&!s.authenticated_mode&&s.mode!=='journey');
+ const scans=(list.data?.scans||[]).filter(s=>s.status==='completed'&&!s.authenticated_mode&&s.mode==='deep');
  const id=scans.find(s=>s.id===selected)?.id||scans[0]?.id||'';
  const detail=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:!!id});
  const scan=detail.data?.scan;
@@ -17,6 +17,7 @@ export function SecurityPage(){
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto'}}>
  <Typography variant="h4" component="h1">Security audit</Typography>
  <Alert severity="info">Passive observations only. Missing security controls are not proof of exploitable vulnerabilities. Active injection, authentication, rate-limit and access-control tests are not enabled.</Alert>
+ <Paper sx={{p:2}}><Typography variant="h6">Check the release artifact</Typography><Typography variant="body2">From your GhostQA checkout, run this against the directory you publish. The check reports filenames for environment files and credential patterns. Review flagged files locally.</Typography><Box component="pre" sx={{whiteSpace:'pre-wrap'}}>python3 scripts/release_preflight.py /path/to/dist</Box></Paper>
  {list.isFetching&&!list.data&&<LinearProgress/>}{list.isError&&<Alert severity="error" action={<Button onClick={()=>list.refetch()}>Retry</Button>}>Unable to load scans.</Alert>}
  {!!scans.length&&<TextField select label="Completed scan" value={id} onChange={e=>setSelected(e.target.value)}>{scans.map(s=><MenuItem key={s.id} value={s.id}>{s.target_url} · {new Date(s.created_at).toLocaleString()}</MenuItem>)}</TextField>}
  {!id&&!list.isLoading&&!list.isError&&<Alert severity="info" action={<Button component={Link} to="/app">Start an audit</Button>}>No completed public scans.</Alert>}

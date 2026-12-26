@@ -12,7 +12,7 @@ export function AIStudioPage(){
  const cloud=useAppStore(s=>s.htmlAudit);
  const list=useQuery({queryKey:['ai-studio-scans'],queryFn:()=>apiRequest<{scans:ScanSummary[]}>('/api/v1/scans')});
  const [selected,setSelected]=useState(''),[task,setTask]=useState(tasks[0]),[provider,setProvider]=useState('openai'),[model,setModel]=useState(presets.openai),[key,setKey]=useState(''),[temperature,setTemperature]=useState(0.1),[tokens,setTokens]=useState(1600),[consent,setConsent]=useState(false),[feedback,setFeedback]=useState(''),[output,setOutput]=useState('');
- const scans=(list.data?.scans||[]).filter(s=>s.status==='completed');
+ const scans=(list.data?.scans||[]).filter(s=>s.status==='completed'&&s.mode==='deep');
  const id=scans.find(s=>s.id===selected)?.id||scans[0]?.id||'';
  const detail=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:!!id});
  const scan=detail.data?.scan,prompt=scan?fixPrompt(scan,task):'';

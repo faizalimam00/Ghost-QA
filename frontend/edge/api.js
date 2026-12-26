@@ -134,7 +134,7 @@ export async function handle(request,env,context){
       try{
         const max=mode==='deep'?Math.max(1,Math.min(5,Math.trunc(Number(b.max_pages)||5))):1;
         const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
-        const audit=await auditSite(site.href,max,excluded);
+        const audit=await auditSite(site.href,max,excluded,mode);
         scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
         const quality=audit.pages.flatMap(p=>p.dom_summary.quality);
         scan.checks_completed+=quality.filter(c=>c.status!=='unchecked').length;
@@ -201,6 +201,7 @@ export async function handle(request,env,context){
     const [,id,sub]=scanMatch,s=await ownedScan(id);if(!s)return error('Scan not found.',404);
     if(s.status==='running'&&Date.now()-Date.parse(s.created_at)>90000){s.status='failed';s.error_message='Audit timed out; try again.';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}
     if(sub==='capture'&&method==='POST'){
+      if(s.mode!=='deep')return error('Visual inspection requires a deep scan.',409);
       if(!env.RENDERER||s.status!=='completed')return error('A completed audit and renderer are required.',409);
       const response=await render(id);
       return json(await response.json(),response.status);
@@ -240,7 +241,7 @@ export async function handle(request,env,context){
   if(path==='/ai-studio'&&method==='POST'){
     await limit('ai:'+owner,15,3600000);
     const b=await body(request);
-    if(b.test!==true){const scan=await ownedScan(b.scan_id);if(!scan||scan.status!=='completed')return error('Completed scan not found.',404);if(b.confirmed!==true)return error('Confirm sharing the prompt with your provider.',403);}
+    if(b.test!==true){const scan=await ownedScan(b.scan_id);if(!scan||scan.status!=='completed')return error('Completed scan not found.',404);if(scan.mode!=='deep')return error('Repair plans require a deep scan.',409);if(b.confirmed!==true)return error('Confirm sharing the prompt with your provider.',403);}
     return json(await runAI({...b,test:b.test===true}));
   }
   if(path==='/ai-providers'&&method==='GET')return json({providers:[],usage_logs:[],capabilities});
