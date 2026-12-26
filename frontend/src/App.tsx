@@ -1,17 +1,31 @@
-import {RobotsPage} from './pages/RobotsPage';
+
 import { Component, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
-import { LandingPage, PricingPage } from './pages/LandingPage';
+
+
 import { apiRequest } from './services/api';
 import { useAppStore } from './stores/appStore';
 import { createGhostTheme } from './theme/theme';
 import type { User } from './types/api';
 
+const LandingPage=lazy(()=>import('./pages/LandingPage').then(m=>({default:m.LandingPage})));
+const PricingPage=lazy(()=>import('./pages/LandingPage').then(m=>({default:m.PricingPage})));
+const LoginPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.LoginPage})));
+const RegisterPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.RegisterPage})));
+const RobotsPage=lazy(()=>import('./pages/RobotsPage').then(m=>({default:m.RobotsPage})));
+function RouteTitle(){
+ const {pathname,hash}=useLocation();
+ useEffect(()=>{
+  const names:Record<string,string>={'/':'Visual QA & technical SEO','/pricing':'Pricing','/docs':'Scanning guides','/api-reference':'API reference','/robots':'robots.txt generator','/login':'Sign in','/register':'Create account','/app':'Workspace','/app/scans':'Scan history','/app/projects':'Projects','/app/seo':'SEO & discovery'};
+  document.title=(names[pathname]||names[pathname.slice(4)]||(pathname.startsWith('/app/scans/')?'Scan report':'Workspace'))+' · GhostQA';
+  if(!hash)window.scrollTo(0,0);
+ },[pathname,hash]);
+ return null;
+}
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
 const ProjectDetailPage = lazy(() => import('./pages/ProjectDetailPage').then((m) => ({ default: m.ProjectDetailPage })));
@@ -98,7 +112,7 @@ export function App() {
           <CssBaseline />
           {apiUnavailable && <Alert severity="warning" role="status" sx={{ borderRadius: 0 }}>The scanning service is currently unavailable. You can review public documentation, but sign-in and live scans require a connected API.</Alert>}
           <MotionConfig reducedMotion="user">
-            <BrowserRouter>
+            <BrowserRouter><RouteTitle/>
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                   <Route path="/" element={<LandingPage />} />
@@ -121,12 +135,12 @@ export function App() {
                     <Route path="projects/:projectId" element={<ProjectDetailPage />} />
                     <Route path="scans" element={<ScansListPage />} />
                     <Route path="scans/:scanId" element={<ScanDetailPage />} />
-                    <Route path="lab" element={<TestingLabPage />} />
+                    <Route path="lab" element={htmlAudit?<Navigate to="/app" replace/>:<TestingLabPage />} />
                     <Route path="seo" element={<SeoPage />} />
                     <Route path="robots" element={<RobotsPage />} />
                     <Route path="api-reference" element={<ApiReferencePage />} />
                     <Route path="docs" element={<DocsPage />} />
-                    <Route path="settings/ai" element={<AISettingsPage />} />
+                    <Route path="settings/ai" element={htmlAudit?<Navigate to="/app" replace/>:<AISettingsPage />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

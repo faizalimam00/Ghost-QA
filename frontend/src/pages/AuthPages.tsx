@@ -61,10 +61,10 @@ export function LoginPage() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default', backgroundImage: 'radial-gradient(circle at 15% 20%, #E8EEF9, transparent 48%)' }}>
+    <Box className="gAuth"><aside><img src="/ghost.svg" alt=""/><strong>Check your work<br/>before launch.</strong><RouterLink to="/docs">Read the scanning guide ↗</RouterLink></aside>
       <Box sx={{ width: '100%', maxWidth: 460, p: { xs: 3, sm: 4 }, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
         <Box sx={{ mb: 3 }}>
-          <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', display: 'inline-block', mb: 2 }}>
+          <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', color:'inherit', display: 'inline-block', mb: 2 }}>
             <GhostLogo />
           </Box>
           <Typography variant="h4" sx={{ mb: 0.5 }}>
@@ -163,17 +163,17 @@ export function RegisterPage() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default', backgroundImage: 'radial-gradient(circle at 15% 20%, #E8EEF9, transparent 48%)' }}>
+    <Box className="gAuth"><aside><img src="/ghost.svg" alt=""/><strong>Check your work<br/>before launch.</strong><RouterLink to="/docs">Read the scanning guide ↗</RouterLink></aside>
       <Box sx={{ width: '100%', maxWidth: 460, p: { xs: 3, sm: 4 }, borderRadius: '10px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
         <Box sx={{ mb: 3 }}>
-          <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', display: 'inline-block', mb: 2 }}>
+          <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', color:'inherit', display: 'inline-block', mb: 2 }}>
             <GhostLogo />
           </Box>
           <Typography variant="h4" sx={{ mb: 0.5 }}>
             Create your GhostQA account
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {pendingUrl ? `Ready to scan ${pendingUrl}` : 'Start testing your website in under 60 seconds.'}
+            {pendingUrl ? `Ready to scan ${pendingUrl}` : 'Save projects and compare your website across releases.'}
           </Typography>
         </Box>
 

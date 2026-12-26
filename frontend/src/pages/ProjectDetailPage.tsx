@@ -160,7 +160,7 @@ export function ProjectDetailPage() {
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<Play size={15} />} onClick={() => runAuthScanMutation.mutate(false)}>
+          <Button variant="contained" disabled={runAuthScanMutation.isPending} startIcon={<Play size={15} />} onClick={() => runAuthScanMutation.mutate(false)}>
             Deep Scan
           </Button>
           {project.auth_profile?.enabled && (
@@ -333,12 +333,13 @@ export function ProjectDetailPage() {
               Project Scans ({scans.length})
             </Typography>
             <Stack spacing={1}>
+              {!scans.length&&<Typography color="text.secondary">Run a deep scan to start this project’s history.</Typography>}
               {scans.map((s) => (
                 <Box
                   key={s.id}
-                  onClick={() => navigate(`/app/scans/${s.id}`)}
+                  component="a" href={'/app/scans/'+s.id}
                   sx={{
-                    p: 1.5,
+                    p: 1.5,color:'inherit',textDecoration:'none',gap:2,flexWrap:'wrap',
                     borderRadius: '6px',
                     border: '1px solid',
                     borderColor: 'divider',

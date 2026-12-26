@@ -1,47 +1,7 @@
-import { Box, Typography } from '@mui/material';
-
-interface GhostLogoProps {
-  compact?: boolean;
-}
-
-export function GhostLogo({ compact = false }: GhostLogoProps) {
-  return (
-    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}>
-      <Box
-        sx={{
-          width: 28,
-          height: 28,
-          borderRadius: '6px',
-          bgcolor: 'primary.main',
-          color: 'primary.contrastText',
-          display: 'grid',
-          placeItems: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M4 9V5.5C4 4.67 4.67 4 5.5 4H9M15 4H18.5C19.33 4 20 4.67 20 5.5V9M20 15V18.5C20 19.33 19.33 20 18.5 20H15M9 20H5.5C4.67 20 4 19.33 4 18.5V15"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <circle cx="12" cy="12" r="3" fill="currentColor" />
-        </svg>
-      </Box>
-      {!compact && (
-        <Typography
-          sx={{
-            fontFamily: `'Manrope', sans-serif`,
-            fontWeight: 800,
-            fontSize: '1.05rem',
-            letterSpacing: '-0.025em',
-            color: 'text.primary',
-          }}
-        >
-          GhostQA
-        </Typography>
-      )}
-    </Box>
-  );
+export function GhostLogo({compact=false}:{compact?:boolean}){
+ return <span style={{display:'inline-flex',alignItems:'center',gap:9,font:'700 21px Geist,Arial,sans-serif',letterSpacing:'-.055em',whiteSpace:'nowrap'}}>
+ <svg viewBox="0 0 36 38" width="31" height="33" aria-hidden="true">
+ <path fill="#ed4929" d="M1 18C1-4 35-4 35 18V34Q35 38 31 36L25 32L20 36Q18 38 16 36L11 32L5 36Q1 38 1 34Z"/>
+ <rect x="9" y="12" width="5" height="10" rx="2.5" fill="white"/><rect x="20" y="12" width="5" height="10" rx="2.5" fill="white"/>
+ </svg>{!compact&&'GhostQA'}</span>
 }

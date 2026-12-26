@@ -29,3 +29,20 @@ html, body {
 }
 
 :root { scroll-padding-top: 88px; }
+:focus-visible{outline-color:#ef6743;outline-offset:4px}
+.publicPanel.MuiContainer-root{padding-block:130px 68px;overflow-wrap:anywhere}
+.publicPanel .MuiPaper-root,.workMain .MuiPaper-root{border-radius:14px}
+.publicPanel pre,.workMain pre{border-radius:10px;line-height:1.75;max-width:100%}
+.publicPanel table th,.workMain table th{font-size:12px;letter-spacing:.025em;font-weight:650}
+.publicPanel .MuiTypography-h4{font-size:clamp(30px,3.5vw,54px);letter-spacing:-.05em}
+.workMain{overflow-wrap:anywhere}
+.workMain .MuiTab-root{font-weight:550;min-height:52px}
+.workMain .MuiTabs-indicator{height:3px}
+.workMain .MuiButton-contained,.publicPanel .MuiButton-contained{border-radius:9px}
+.gAuth{min-height:100svh;display:grid;grid-template-columns:1fr 1fr;place-items:center;gap:5%;padding:22px 6% 22px 22px;overflow-wrap:anywhere}
+.gAuth aside{width:100%;min-height:calc(100svh - 44px);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:28px;background:radial-gradient(ellipse at 52% 10%,#ff9361,#b53016 55%,#45170f);color:white}
+.gAuth aside img{width:min(80%,46svh)}.gAuth aside strong{font:550 clamp(32px,3.6vw,64px)/1.05 Geist,sans-serif;letter-spacing:-.05em;text-align:center}
+.gAuth aside a{margin:27px 0;color:white;font-size:15px}
+@media(max-width:800px){.gAuth{grid-template-columns:minmax(0,1fr);padding:18px;background:radial-gradient(ellipse at top,#fa89634a,transparent 66%)}.gAuth aside{display:none}.publicPanel.MuiContainer-root{padding-top:105px}.publicPanel .MuiPaper-root,.workMain .MuiPaper-root{max-width:100%}.publicPanel .MuiStack-root,.workMain .MuiStack-root{min-width:0}}
+.gScores>div{padding-inline:8px}.gScores .MuiTypography-h5{font-size:clamp(24px,2.2vw,35px);font-weight:560;margin-top:6px;letter-spacing:-.045em}
+@media(min-width:900px){.gScores>div+div{border-left:1px solid #8883;padding-left:24px}}

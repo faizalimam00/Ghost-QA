@@ -76,8 +76,8 @@ export function ProjectsPage() {
           <Box component={RouterLink} to={'/app/projects/'+p.id} sx={{color:'inherit',textDecoration:'none',minWidth:0,'&:hover':{color:'primary.main'}}}>
             <Typography noWrap fontWeight={600}>{p.name}</Typography><Typography noWrap variant="body2" color="text.secondary">{p.base_url}</Typography></Box>
           <Box>{p.latest_scan?<StatusBadge status={p.latest_scan.status}/>: 'No scans'}</Box>
-          <Typography variant="body2" color="text.secondary">{p.latest_scan?new Date(p.latest_scan.created_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Awaiting first scan'}</Typography>
-          <Button component={RouterLink} to={p.latest_scan?'/app/scans/'+p.latest_scan.id:'/app/projects/'+p.id}>{p.latest_scan?'Latest scan':'Open project'} ↗</Button>
+          <Typography variant="body2" color="text.secondary">{p.latest_scan?new Date(p.latest_scan.created_at).toLocaleString(undefined,{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short',year:'numeric'}):'Awaiting first scan'}</Typography>
+          <Button component={RouterLink} to={p.latest_scan?'/app/scans/'+p.latest_scan.id:'/app/projects/'+p.id}>{p.latest_scan?'View report':'Open project'} ↗</Button>
         </Box>)}
         {!isLoading&&!isError&&!projects.length&&<Typography sx={{p:3}}>{filter?'No matching projects.':'Add a website to organize its scans here.'}</Typography>}
       </Paper>

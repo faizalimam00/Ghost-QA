@@ -1,3 +1,4 @@
+import {Header} from '../components/Header';
 import {useState} from 'react';
 import {Button,Container,Paper,Stack,TextField,Typography,Box} from '@mui/material';
 import {Link} from 'react-router-dom';
@@ -11,8 +12,7 @@ export function RobotsPage({standalone=false}:{standalone?:boolean}){
  let invalid=false;
  if(map)try{const u=new URL(map);invalid=!['http:','https:'].includes(u.protocol)||!!(u.username||u.password||u.hash)||/\s/.test(map)}catch{invalid=true}
  const file=['User-agent: *',...rules.map(p=>'Disallow: '+p),...(!rules.length?['Allow: /']:[]),...(map?['','Sitemap: '+map]:[])].join('\n')+'\n';
- return <Container maxWidth="md" sx={{py:standalone?5:1}}>
- {standalone&&<Box sx={{display:'flex',justifyContent:'space-between',mb:6}}><Link to="/"><GhostLogo/></Link><Button component={Link} to="/docs">Docs</Button></Box>}
+ return <>{standalone&&<Header/>}<Container className={standalone?"publicPanel":""} maxWidth="md" sx={{py:standalone?5:1}}>
  <Stack spacing={3} onChange={()=>setMessage('')}><Typography variant="h4">robots.txt generator</Typography>
  <Typography color="text.secondary">Choose which paths crawlers should skip. Leave the list empty to allow all paths. Anyone can read this file. Protect private pages with authentication.</Typography>
  <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'1fr 1fr'},gap:3}}>
@@ -22,5 +22,5 @@ export function RobotsPage({standalone=false}:{standalone?:boolean}){
  <Button variant="contained" disabled={bad||invalid} download="robots.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(file)}>Download</Button>
  <Button disabled={bad||invalid} onClick={async()=>{try{await navigator.clipboard.writeText(file);setMessage('Copied.')}catch{setMessage('Clipboard unavailable. Download the file instead.')}}}>Copy</Button><div role="status">{message}</div></Paper></Box>
  <Typography>Publish at /robots.txt in your site root, then run a scan to check the response and content type.</Typography>
- <Button component={Link} to="/app/seo">Open SEO & discovery</Button></Stack></Container>
+ <Button component={Link} to="/app/seo">Open SEO & discovery</Button></Stack></Container></>
 }

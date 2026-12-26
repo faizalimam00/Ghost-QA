@@ -1,3 +1,5 @@
+import {Header} from '../components/Header';
+import {useEffect} from 'react';
 import { useMemo, useState } from 'react';
 import { Box, Button, Chip, Container, Divider, Grid, Stack, TextField, Typography } from '@mui/material';
 import { BookOpen, Check, Copy, Search, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
@@ -50,7 +52,7 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
         <Box>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
             <BookOpen size={20} />
-            <Typography variant="h4">GhostQA Documentation</Typography>
+            <Typography variant="h4">Documentation</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
             Learn how to scan a site, inspect mobile layouts and verify your changes.
@@ -176,28 +178,7 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
     </Box>
   );
 
+  useEffect(()=>{if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView()},[]);
   if (!standalone) return content;
-
-  return (
-    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default', color: 'text.primary' }}>
-      <Box component="header" sx={{ borderBottom: '1px solid', borderColor: 'divider', py: 1.5 }}>
-        <Container maxWidth="lg" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Box component={RouterLink} to="/" sx={{ textDecoration: 'none' }}>
-            <GhostLogo />
-          </Box>
-          <Stack direction="row" spacing={1.25}>
-            <Button variant="outlined" component={RouterLink} to="/">
-              Home
-            </Button>
-            <Button variant="contained" component={RouterLink} to={user ? '/app' : '/register'}>
-              {user ? 'Workspace' : 'Get started'}
-            </Button>
-          </Stack>
-        </Container>
-      </Box>
-      <Container maxWidth="lg" sx={{ py: 5 }}>
-        {content}
-      </Container>
-    </Box>
-  );
+  return <><Header/><Container component="main" className="publicPanel" maxWidth="lg">{content}</Container></>
 }

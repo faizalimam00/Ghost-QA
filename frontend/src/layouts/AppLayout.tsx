@@ -79,7 +79,7 @@ export function AppLayout() {
   const sidebarContent = (
     <Box
       sx={{
-        height: '100%',
+        height: '100%',overflowY:'auto',
         display: 'flex',
         flexDirection: 'column',
         bgcolor: tokens.sidebar,
@@ -87,7 +87,7 @@ export function AppLayout() {
       }}
     >
       <Box sx={{ px: 2.25, py: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Box component={RouterLink} to="/" sx={{ textDecoration: 'none' }}>
+        <Box component={RouterLink} to="/" sx={{ textDecoration: 'none', color:'inherit' }}>
           <GhostLogo />
         </Box>
         <IconButton
@@ -132,10 +132,10 @@ export function AppLayout() {
                 mb: 0.25, mt: item.path==='/app/api-reference'?3:0,
                 py: 0.65,
                 px: 1.5,
-                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E9EFFF') : 'transparent',
+                bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#FFF0E9') : 'transparent',
                 color: active ? 'text.primary' : 'text.secondary',
                 '&:hover': {
-                  bgcolor: themeMode === 'dark' ? '#19191D' : '#F1F5FC',
+                  bgcolor: themeMode === 'dark' ? '#19191D' : '#F6F4F0',
                   color: 'text.primary',
                 },
               }}
@@ -207,7 +207,7 @@ export function AppLayout() {
 
       <Box
         component="main"
-        id="main-content"
+        id="main-content" className="workMain"
         sx={{
           flex: 1,
           minWidth: 0,

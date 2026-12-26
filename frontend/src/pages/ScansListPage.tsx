@@ -1,3 +1,5 @@
+import {NewScanDialog} from '../components/NewScanDialog';
+import {useAppStore} from '../stores/appStore';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -23,6 +25,8 @@ import type { ScanSummary } from '../types/api';
 export function ScansListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [dialog,show]=useState(false);
+  const cloud=useAppStore(s=>s.htmlAudit);
   const [search, setSearch] = useState('');
   const [modeFilter, setModeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -55,20 +59,21 @@ export function ScansListPage() {
         <Box>
           <Typography variant="h4">Scan History</Typography>
           <Typography variant="body2" color="text.secondary">
-            Every automated browser run across your projects.
+            Filter audits by website, mode or status.
           </Typography>
         </Box>
-        <Button variant="contained" component={RouterLink} to="/app" startIcon={<Plus size={16} />}>
+        <Button variant="contained" onClick={()=>show(true)} startIcon={<Plus size={16} />}>
           New Scan
         </Button>
       </Stack>
 
+      {dialog&&<NewScanDialog open onClose={()=>show(false)}/>}
       {isLoading && <LinearProgress sx={{mb:2}}/>}
       {isError && <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load scan history.</Alert>}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2.5 }}>
         <TextField
           fullWidth
-          placeholder="Filter by website URL..."
+          label="Filter by website"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           InputProps={{
@@ -81,7 +86,7 @@ export function ScansListPage() {
             <MenuItem value="all">All modes</MenuItem>
             <MenuItem value="quick">Quick</MenuItem>
             <MenuItem value="deep">Deep</MenuItem>
-            <MenuItem value="journey">Journey</MenuItem>
+            {!cloud&&<MenuItem value="journey">Journey</MenuItem>}
           </Select>
         </FormControl>
         <FormControl size="small" sx={{ minWidth: 150 }}>
@@ -124,9 +129,9 @@ export function ScansListPage() {
                 '&:hover': { borderColor: 'text.secondary' },
               }}
             >
-              <Box sx={{ minWidth: 240, flex: 1 }}>
+              <Box sx={{ minWidth: 0, flex: '1 1 240px',overflowWrap:'anywhere' }}>
                 <Typography className="mono" sx={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                  {s.target_url}
+                  <RouterLink style={{color:'inherit',textDecoration:'none'}} to={'/app/scans/'+s.id} onClick={e=>e.stopPropagation()}>{s.target_url}</RouterLink>
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {s.mode.toUpperCase()} · {s.pages_tested} page(s) · {s.checks_completed} checks · {new Date(s.created_at).toLocaleString()}
@@ -144,7 +149,7 @@ export function ScansListPage() {
                     aria-label="Delete scan"
                     onClick={(e) => {
                       e.stopPropagation();
-                      deleteMutation.mutate(s.id);
+                      if(window.confirm('Delete this scan and any saved previews?'))deleteMutation.mutate(s.id);
                     }}
                   >
                     <Trash2 size={15} />

@@ -1,3 +1,4 @@
+import {Header} from '../components/Header';
 import { Box, Button, Container, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { GhostLogo } from '../components/GhostLogo';
@@ -8,11 +9,10 @@ const groups: Record<string, string[][]> = {
   Screenshots: [['POST','/scans/:scanId/capture','Deep scans automatically capture the target. POST for manual capture. Desktop and mobile JPEGs share a 10 MB account limit.'],['GET','/scans/:scanId/capture','Desktop by default. Append ?device=mobile for mobile. Both expire after four days.'],['DELETE','/scans/:scanId/capture','Remove the image immediately.']],
 };
 export function ApiReferencePage({standalone=false}:{standalone?:boolean}) {
-  return <Container maxWidth="lg" sx={{py:standalone?4:0,px:standalone?2:0}}><Stack spacing={3}>
-    {standalone && <Stack direction="row" alignItems="center" justifyContent="space-between"><Box component={RouterLink} to="/" sx={{textDecoration:'none'}}><GhostLogo/></Box><Button component={RouterLink} to="/docs">Documentation</Button></Stack>}
+  return <>{standalone&&<Header/>}<Container className={standalone?"publicPanel":""} maxWidth="lg" sx={{py:standalone?4:0,px:standalone?2:0}}><Stack spacing={3}>
     <Box><Typography variant="h4">API reference</Typography><Typography color="text.secondary">REST API · JSON · /api/v1</Typography></Box>
     <Paper sx={{p:3}}><Typography variant="h6" sx={{mb:1}}>Authentication</Typography><Typography variant="body2" color="text.secondary">For scripts, sign in and pass the returned access_token as a Bearer token. Browser requests use session cookies and the X-CSRF-Token header for mutations. Do not expose tokens in client source code.</Typography><Box component="pre" sx={{p:2,bgcolor:'background.default',overflowX:'auto',fontSize:'.8rem'}}>{'curl -X POST https://YOUR-GHOSTQA-HOST/api/v1/auth/login \\\n  -H "Content-Type: application/json" \\\n  -d \'{"email":"you@example.com","password":"YOUR_PASSWORD"}\'\n\n# Use the access_token from the response\ncurl -X POST https://YOUR-GHOSTQA-HOST/api/v1/scans \\\n  -H "Authorization: Bearer YOUR_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"target_url":"https://your-site.com","mode":"deep","authorized_confirmed":true}\''}</Box><Typography variant="body2" color="text.secondary">Responses: 201 queued, 400 invalid input, 401 unauthenticated, 403 forbidden, 404 not found, 429 rate limited.</Typography></Paper>
     {Object.entries(groups).map(([title,rows])=><Paper key={title} sx={{p:2.5}}><Typography variant="h6" sx={{mb:2}}>{title}</Typography><TableContainer><Table size="small"><TableHead><TableRow><TableCell>Method</TableCell><TableCell>Path (after /api/v1)</TableCell><TableCell>Description</TableCell></TableRow></TableHead><TableBody>{rows.map(([method,path,description])=><TableRow key={method+path}><TableCell sx={{fontWeight:650,color:method==='GET'?'success.main':'primary.main'}}>{method}</TableCell><TableCell className="mono" sx={{overflowWrap:'anywhere'}}>{path}</TableCell><TableCell>{description}</TableCell></TableRow>)}</TableBody></Table></TableContainer></Paper>)}
     <Button component={RouterLink} to={standalone?'/docs':'/app/docs'}>Back to guides</Button>
-  </Stack></Container>;
+  </Stack></Container></>;
 }

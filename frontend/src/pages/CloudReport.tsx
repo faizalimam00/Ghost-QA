@@ -46,14 +46,14 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
    const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d].checks.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
    try{await navigator.clipboard.writeText(['Verify these visual findings on '+scan.target_url+' at 1280×800 and 390×844. Fix confirmed issues and test both widths.',...lines].join('\n'));notify('Repair prompt copied.')}catch{notify('Clipboard unavailable. Select the findings below.')}
  };
- if(scan.status!=='completed')return <Stack spacing={2}><Typography variant="h5">{scan.target_url}</Typography>
+ if(scan.status!=='completed')return <Stack spacing={2}><Typography component="h1" variant="h5">{scan.target_url}</Typography>
  {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button onClick={async()=>{await apiRequest(path+'/cancel',{method:'POST'});client.invalidateQueries({queryKey:['scan-detail',scan.id]})}}>Cancel scan</Button></>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
  <Button component={Link} to="/app/scans">Scan history</Button></Stack>;
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
- <Box sx={row}><Box><Typography variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
- <Box sx={row}><Button href={path+'/export/html'}>HTML</Button><Button href={path+'/export/json'}>JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
+ <Box sx={row}><Box><Typography component="h1" variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
+ <Box sx={row}><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
- <Paper sx={{display:'grid',gridTemplateColumns:{xs:'1fr 1fr',md:'repeat(4,1fr)'},p:2.5,gap:2}}>
+ <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
  {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
  <Tabs variant="scrollable" allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
  {['Visual inspector','Performance & site map','Compare scans','SEO & discovery'].map(l=><Tab key={l} label={l}/>)}</Tabs>
