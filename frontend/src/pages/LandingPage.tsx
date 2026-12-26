@@ -1,7 +1,7 @@
 import {Header} from '../components/Header';
-import {Fragment,useLayoutEffect,useRef,useState} from 'react';
+import {Fragment,lazy,Suspense,useLayoutEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
-import {ArrowRight,ArrowUpRight,ArrowDown,ArrowUp,Globe2,ShieldCheck,Braces,Terminal,ScanLine,Search,Layers3,FileCode2,RefreshCw,Sparkles,Monitor,Smartphone,Route,CheckCircle2,LockKeyhole,Code2} from 'lucide-react';
+import {ArrowRight,ArrowUpRight,ArrowDown,ArrowUp,Globe2,ShieldCheck,Braces,Terminal,ScanLine,Search,Layers3,FileCode2,RefreshCw,Sparkles,Monitor,Smartphone,Route,CheckCircle2,LockKeyhole,Code2,Pause,Play} from 'lucide-react';
 import {gsap} from 'gsap';
 import {ScrollTrigger} from 'gsap/ScrollTrigger';
 import {useAppStore} from '../stores/appStore';
@@ -9,9 +9,24 @@ import {GhostLogo} from '../components/GhostLogo';
 import './studio.css';
 
 gsap.registerPlugin(ScrollTrigger);
-const email='contact@flazetech.in';
+const Sculpture=lazy(()=>import('../components/Sculpture').catch(()=>({default:()=><></>})));
+const email='faizalimam001@gmail.com';
 const policies=<nav className="gPolicyLinks" aria-label="Legal"><a href="/privacy-policy">Privacy Policy</a><a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/refund-policy">Refund &amp; Cancellation</a></nav>;
-export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main><footer className="gWrap gEnd"><span>© 2026 GhostQA</span>{policies}</footer></div>}
+const planData=[
+ {name:'Starter',price:'199',scans:'10 scans',description:'For individual sites and occasional release checks.',fit:['Audit before launch','Review technical SEO and quality findings','Rescan after applying fixes']},
+ {name:'Pro',price:'399',scans:'25 scans',description:'For regular deployments and multiple website audits.',fit:['More room for regression checks','Compare releases across scan history','Review desktop and mobile evidence'],featured:true},
+ {name:'Unlimited',price:'1,999',scans:'Unlimited scans',description:'For agencies, developers and frequent auditing.',fit:['Run ongoing website quality checks','Use API-based scan workflows','Discuss additional site access']}
+];
+const commonFeatures=['Deep website audits and page discovery','Desktop and mobile preview inspector','Technical SEO and discovery files','Security and technology observations','Scan comparison and HTML / JSON exports','AI-assisted analysis with your own provider key','API tokens and REST documentation','Actionable repair prompts'];
+const contactPlan=(name:string,price:string,scans:string)=>'mailto:'+email+'?subject='+encodeURIComponent('GhostQA '+name+' plan inquiry')+'&body='+encodeURIComponent('Hi, I am interested in the '+name+' plan (₹'+price+' — '+scans+'). Please confirm the access period, account activation and payment details.');
+export function PricingPage(){return <div className="studio"><Header/><main className="gPricing gWrap">
+ <div className="gPricingIntro"><div className="gLabel">Pricing</div><h1>Better websites.<br/><em>Flexible scan plans.</em></h1><p>Choose a scan allowance that fits your workflow. Contact us to arrange account access and confirm the plan duration before purchase.</p></div>
+ <div className="gPlans">{planData.map(plan=><article key={plan.name} className={'gPlan'+(plan.featured?' featured':'')}><div className="gPlanHead"><h2>{plan.name}</h2>{plan.featured&&<span className="gPlanTag">Best for regular releases</span>}</div><p>{plan.description}</p><div className="gPlanPrice">₹{plan.price}</div><div className="gPlanScans"><ScanLine size={19}/>{plan.scans}</div><a className="gBtn" href={contactPlan(plan.name,plan.price,plan.scans)}>Request {plan.name} <ArrowUpRight size={17}/></a><ul>{plan.fit.map(item=><li key={item}><CheckCircle2 size={17}/>{item}</li>)}</ul></article>)}</div>
+ <section className="gPricingFeatures"><div><div className="gLabel">What's included</div><h2>Real tools for better releases.</h2><p>Explore the features available in GhostQA. The plans differ by scan allowance; AI provider fees and existing technical limits still apply.</p></div><ul>{commonFeatures.map(item=><li key={item}><CheckCircle2 size={18}/>{item}</li>)}</ul></section>
+ <section className="gPricingContact"><div><h2>Need access for more sites?</h2><p>Tell us how many websites you manage and how often you scan. We'll discuss the right access and confirm the terms with you. Online checkout is not integrated yet.</p></div><a className="gBtn" href={'mailto:'+email+'?subject='+encodeURIComponent('GhostQA additional website access')}>Contact us <ArrowUpRight size={17}/></a><a className="gPricingEmail" href={'mailto:'+email}>{email}</a></section>
+ <section className="gPricingFaq"><h2>Plan questions</h2><details><summary>How do I activate a plan?</summary><p>Choose a plan and email us. We will confirm availability, duration, payment details and activation before purchase.</p></details><details><summary>How does unlimited scanning work?</summary><p>Contact us to confirm the access period, fair use and service limits. Unlimited refers to scan allowance, not unlimited system resources or concurrent requests.</p></details><details><summary>Can I use my own AI model?</summary><p>Yes. GhostQA supports optional bring-your-own-key analysis with supported providers. The model provider may charge separately.</p></details><details><summary>What is the refund policy?</summary><p>See our <a className="gText" href="/refund-policy">Refund and Cancellation Policy</a>.</p></details></section>
+ </main><footer className="gWrap gEnd"><span>© 2026 GhostQA</span>{policies}</footer></div>}
+
 
 const features=[
  {id:'scan',label:'Deep website scan',title:'Know what needs fixing.',description:'Reveal broken links, layout issues, source quality and browser errors. Review evidence from the pages GhostQA discovers and audits.',icon:ScanLine,items:[['Visual inspector','Desktop and mobile previews'],['Page discovery','Internal links and sitemaps'],['Quality checks','Accessibility, links and runtime evidence']],link:'/docs#scan',action:'Explore scanning'},
@@ -34,17 +49,90 @@ const faq=[
  ['Why might a screenshot look different?','Browser rendering may restrict requests, so some external resources may be missing. Confirm findings in your own browser before making changes.'],
  ['Do I need an AI subscription?','Ordinary scans do not require an AI provider. Optional AI analysis uses your own provider API key; provider charges may apply. You decide when to share scan evidence.']
 ];
-function Hero(){
- const {user,setPendingUrl}=useAppStore(),nav=useNavigate(),[url,setUrl]=useState('');
- return <section className="gHero gWrap" id="top">
- <div className="gHeroCopy"><div className="gLabel"><span/>Website QA &amp; technical SEO</div>
- <h1>Catch bugs.<br/>Build better.<br/><em>Ship confidently.</em></h1>
- <p>Deep website audits, technical SEO, security observations and AI-assisted repair prompts — in one connected workspace.</p>
- <form className="gAuditForm" onSubmit={e=>{e.preventDefault();if(!url.trim())return;setPendingUrl(url.trim());nav(user?'/app':'/register')}}><Globe2 size={19}/><input aria-label="Website URL" inputMode="url" autoComplete="url" required placeholder="yourwebsite.com" value={url} onChange={e=>setUrl(e.target.value)}/><button className="gBtn" type="submit">Start audit <ArrowRight size={17}/></button></form>
- <a href="#product" className="gText">Explore GhostQA <ArrowDown size={16}/></a></div>
- <div className="gHeroVisual" aria-hidden="true"><div className="gHeroHalo"/><div className="gOrbitRing gOrbitRingOne"/><div className="gOrbitRing gOrbitRingTwo"/><div className="gGhostFloat"><img src="/ghost.svg" alt="" width="600" height="600"/></div>
- <div className="gFloatChip gChipOne"><ScanLine/>Deep scan</div><div className="gFloatChip gChipTwo"><Search/>Technical SEO</div><div className="gFloatChip gChipThree"><ShieldCheck/>Security</div><div className="gFloatChip gChipFour"><Sparkles/>AI analysis</div></div>
- </section>
+const chapters=[
+ {id:'tour-viewport',tag:'About GhostQA',title:'One site, two screens.',detail:'We built GhostQA for people who ship their own sites. Deep Scan captures the first screen at desktop and phone widths, then flags layout problems you can inspect.',icon:Smartphone,link:'#product',label:'Explore scan capabilities'},
+ {id:'source',tag:'Search readiness',title:'See the source.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to 20 eligible discovered pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
+ {id:'privacy',tag:'Privacy',title:'Keep previews private.',detail:'Only your account can open its previews. GhostQA limits browser requests to the same origin, compresses each image and expires it after four days. Delete previews sooner from the inspector.',icon:ShieldCheck,link:'/docs#visual',label:'Read the capture guide'},
+ {id:'handoff',tag:'AI coding workflow',title:'Send a better bug report.',detail:'Copy a repair prompt from the inspector into your coding assistant. It includes the URL, screen sizes and observed failures. You choose what to share.',icon:Terminal,link:'/docs#seo',label:'Explore repair prompts'},
+ {id:'automation',tag:'API & automation',title:'Compare releases.',detail:'Start an authorized scan from your deployment workflow. Compare the same URL across releases and review each changed search check alongside saved desktop previews.',icon:Braces,link:'/api-reference',label:'Read the API reference'}
+];
+function SceneDetail({i}:{i:number}){
+ if(i===0)return <div className="gWidths"><Monitor/>1280 × 800 <Smartphone/>390 × 844</div>;
+ if(i===1)return <code>&lt;link rel="canonical" href="https://example.com/" /&gt;</code>;
+ if(i===2)return <div className="gWidths">Account-scoped previews <span/> 4-day expiry</div>;
+ if(i===3)return <code>“Reproduce the overflow at 390 px. Keep the total visible and retest at 1280 px.”</code>;
+ return <code>POST /api/v1/scans<br/>{'{"mode":"deep", …}'}</code>
+}
+function Journey(){
+ const track=useRef<HTMLDivElement>(null),progress=useRef(0);
+ const [view,setView]=useState(0),[motion,setMotion]=useState(false),[compact,setCompact]=useState(false),[pause,setPause]=useState(false);
+ const nav=useNavigate(),{user,setPendingUrl}=useAppStore(),[url,setUrl]=useState('');
+ const jump=(index:number,behavior:ScrollBehavior='smooth')=>{
+  const el=track.current;if(!el)return;
+  const section=el.querySelectorAll<HTMLElement>('.gCopy section')[index];if(!section)return;
+  if(el.classList.contains('flying'))window.scrollTo({top:el.getBoundingClientRect().top+scrollY+section.offsetTop,behavior});
+  else section.scrollIntoView({behavior,block:'start'});
+ };
+ useLayoutEffect(()=>{
+  const mq=matchMedia('(prefers-reduced-motion: no-preference)'),small=matchMedia('(max-width:899px)');
+  const change=()=>{setMotion(mq.matches);setCompact(small.matches)};change();
+  mq.addEventListener('change',change);small.addEventListener('change',change);
+  return()=>{mq.removeEventListener('change',change);small.removeEventListener('change',change)}
+ },[]);
+ const flying=motion&&!pause;
+ useLayoutEffect(()=>{
+  if(!flying)return;
+  const el=track.current!,sections=Array.from(el.querySelectorAll<HTMLElement>('.gCopy section'));
+  const stage=el.querySelector<HTMLElement>('.gStage')!;
+  const ctx=gsap.context(()=>{
+   const state={distance:0};
+   const render=()=>{
+    const y=state.distance;
+    let i=0;
+    while(i<4&&sections[i+1].offsetTop<=y)i++;
+    const u=gsap.utils.clamp(0,1,(y-sections[i].offsetTop)/Math.max(1,sections[i+1].offsetTop-sections[i].offsetTop));
+    const p=i+u,n=Math.round(p),gap=Math.abs(p-n);
+    progress.current=p;setView(v=>v===n?v:n);
+    stage.style.setProperty('--veil',String(gsap.utils.clamp(0,1,(.5-gap)*4)));
+    stage.style.setProperty('--travel',String(p/5));
+    stage.style.setProperty('--side',String(Math.cos(p*Math.PI)));
+    // Keep the original desktop camera and alternating text zoom. At phone and
+    // tablet widths the same camera moves while text remains in native flow.
+    if(!compact)sections.forEach((section,j)=>{
+     const d=p-j,opacity=gsap.utils.clamp(0,1,(.47-Math.abs(d))*4.8);
+     if(!opacity){gsap.set(section,{y:0,xPercent:0,scale:1,opacity:0,visibility:'hidden',pointerEvents:'none'});return}
+     const hold=(y-section.offsetTop)*.78;
+     gsap.set(section,{y:hold,xPercent:(j%2?1:-1)*d*38,scale:1+d*.46,opacity,visibility:'visible',pointerEvents:opacity>.2?'auto':'none'});
+    });
+   };
+   gsap.to(state,{distance:()=>sections[5].offsetTop,ease:'none',onUpdate:render,
+    scrollTrigger:{trigger:el,start:'top top',end:()=>'+='+sections[5].offsetTop,scrub:compact?.18:.28,invalidateOnRefresh:true}});
+   render();
+   const onHash=()=>{const i=sections.findIndex(section=>section.id&&'#'+section.id===location.hash);if(i>=0)jump(i,'instant')};
+   onHash();window.addEventListener('hashchange',onHash);
+   return()=>window.removeEventListener('hashchange',onHash);
+  },el);
+  return()=>ctx.revert()
+ },[flying,compact]);
+ return <div id="top" className={'gTrack'+(flying?' flying':'')+(compact?' compact':'')} ref={track}>
+ <div className="gStage" data-scene={view}><div className="gLens">
+ <img src="/ghost.svg" alt="" width="600" height="600"/>
+ {flying&&<Suspense fallback={null}><Sculpture progress={progress}/></Suspense>}
+ </div><div className="gCaption">
+ <span>0{view+1} / 06 &nbsp; {view?chapters[view-1].tag:'GhostQA'}</span>
+ {flying&&<nav aria-label="Tour chapters">{['Start',...chapters.map(c=>c.tag)].map((tag,i)=><button key={tag} title={tag} aria-label={tag} aria-current={view===i?'step':undefined} onClick={()=>jump(i)}/>)}</nav>}
+ {motion&&<button onClick={()=>{const index=view;setPause(!pause);requestAnimationFrame(()=>jump(index,'instant'))}} aria-label={pause?'Play 3D animation':'Pause 3D animation'}>{pause?<Play size={15}/>:<Pause size={15}/>}</button>}</div></div>
+ <div className="gCopy"><section className="gStart">
+ <div className="gLabel"><span/>Website QA &amp; technical SEO</div>
+ <h1>Catch bugs <br/>before <em>launch.</em></h1>
+ <p>See how your site fits a phone, check what search engines can read and turn findings into fixes.</p>
+ <form className="gAuditForm" onSubmit={e=>{e.preventDefault();if(!url.trim())return;setPendingUrl(url.trim());nav(user?'/app':'/register')}}>
+ <Globe2 size={19}/><input aria-label="Website URL" inputMode="url" autoComplete="url" required placeholder="yourwebsite.com" value={url} onChange={e=>setUrl(e.target.value)}/>
+ <button type="submit" className="gBtn">Start audit <ArrowRight size={17}/></button></form>
+ <a href="#product" className="gText">Explore scan capabilities <ArrowDown size={16}/></a></section>
+ {chapters.map(({tag,id,title,detail,icon:Icon,label,link},i)=><section key={id} className="gStop" id={id}><article>
+ <div className="gLabel"><Icon size={18}/>{tag}</div><h2>{title}</h2><p>{detail}</p><SceneDetail i={i}/><a href={link} className="gText">{label} <ArrowUpRight size={16}/></a>
+ </article></section>)}</div></div>
 }
 function FeatureExplorer(){
  const [active,setActive]=useState(0);const feature=features[active],Icon=feature.icon;
@@ -62,7 +150,6 @@ export function LandingPage(){
   const mm=gsap.matchMedia();
   mm.add('(prefers-reduced-motion: no-preference)',()=>{
    const ctx=gsap.context(()=>{
-    gsap.fromTo('.gHeroCopy',{y:15,opacity:.75},{y:0,opacity:1,duration:.65,ease:'power2.out'});
     gsap.utils.toArray<HTMLElement>('.gReveal').forEach(el=>gsap.fromTo(el,{y:28,opacity:.65},{y:0,opacity:1,duration:.65,ease:'power2.out',scrollTrigger:{trigger:el,start:'top 88%',once:true}}));
     gsap.utils.toArray<HTMLElement>('.gConnector').forEach(el=>{
      gsap.fromTo(el.querySelector('.gConnectorLine'),{scaleX:.12},{scaleX:1,ease:'none',scrollTrigger:{trigger:el,start:'top 92%',end:'bottom 35%',scrub:.3}});
@@ -72,14 +159,13 @@ export function LandingPage(){
   });
   mm.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)',()=>{
    const ctx=gsap.context(()=>{
-    gsap.to('.gHeroVisual',{y:70,scale:.91,scrollTrigger:{trigger:'.gHero',start:'top top',end:'bottom top',scrub:.5}});
     gsap.fromTo('.gAboutArt',{y:24,scale:.94},{y:-10,scale:1,scrollTrigger:{trigger:'.gAbout',start:'top bottom',end:'bottom 50%',scrub:.5}});
    },root);return()=>ctx.revert()
   });
   const target=document.getElementById(location.hash.slice(1));if(target)target.scrollIntoView();
   return()=>mm.revert()
  },[]);
- return <div className="studio" ref={root}><Header/><main><Hero/><Connector/>
+ return <div className="studio" ref={root}><Header/><main><Journey/><Connector/>
  <section className="gAbout gWrap" id="why"><div className="gAboutArt" aria-hidden="true"><div className="gAboutOrb"><GhostLogo compact/></div><div className="gAboutLine"/><div className="gAboutBadge"><Monitor/>Browser evidence</div><div className="gAboutBadge second"><Smartphone/>Responsive checks</div><div className="gAboutBadge third"><FileCode2/>Source quality</div></div><div className="gReveal"><div className="gLabel">About GhostQA</div><h2>Built for the way<br/>you <em>build websites.</em></h2><p>Whether you ship with an AI website builder or write your own code, GhostQA helps you find defects, understand the evidence and decide what to fix next.</p><p>Put visual checks, technical SEO, security observations and release comparisons in the same workflow.</p><Link className="gText" to="/docs">Discover how it works <ArrowUpRight size={17}/></Link></div></section>
  <Connector/><FeatureExplorer/><Connector/>
  <section className="gSystem" id="tools"><div className="gWrap"><div className="gSectionHeading gReveal"><div><div className="gLabel">One connected workspace</div><h2>Quality is more than<br/><em>a screenshot.</em></h2></div><p>Move from discovery to meaningful evidence, then use the same findings to guide your fixes.</p></div><div className="gSystemMap">
