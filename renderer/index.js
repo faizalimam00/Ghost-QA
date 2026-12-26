@@ -22,7 +22,7 @@ export default {
    await db.prepare('DELETE FROM captures WHERE scan=? AND expires<=?').bind(id,now).run();
    const used=await db.prepare('SELECT COALESCE(SUM(length(jpeg)),0) n FROM captures WHERE owner=? AND expires>?').bind(owner,now).first();
    if(used.n>=10000000)return Response.json({error:'10 MB storage limit reached.'},{status:409});
-   let browser;
+   let browser,stage='launch';
    try{
      browser=await puppeteer.launch(env.BROWSER);
      const page=await browser.newPage();
@@ -34,17 +34,20 @@ export default {
        (ok?r.continue():r.abort()).catch(()=>{});
      });
      async function inspect(width,height,mobile){
+       stage=mobile?'mobile navigation':'desktop navigation';
        if(mobile)await page.setViewport({width,height,isMobile:true,hasTouch:true,deviceScaleFactor:1});
        const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:6500});
      if(!response?.ok()||new URL(page.url()).origin!==site.origin)throw Error('Navigation failed');
      await page.waitForNetworkIdle({idleTime:350,timeout:1500}).catch(()=>{});
+       stage=mobile?'mobile measurements':'desktop measurements';
        const metrics=await page.evaluate(()=>{
          const root=document.documentElement,w=innerWidth,h=innerHeight;
          const checks=[];
-         function add(name,pass,detail,fix,r){
+         // Avoid Wrangler injecting a Worker-only __name helper into the browser callback.
+         const [add]=[(name,pass,detail,fix,r)=>{
            const rect=r && {left:100*r.left/w,top:100*r.top/h,width:100*r.width/w,height:100*r.height/h};
            checks.push({name,pass,detail,fix,rect});
-         }
+         }];
          const meta=document.querySelector('meta[name="viewport" i]')?.content||'';
          add('Responsive viewport',/width\s*=\s*device-width/i.test(meta),meta.slice(0,120)||'Missing viewport tag','Set width=device-width, initial-scale=1.');
          const extra=Math.max(0,root.scrollWidth-root.clientWidth);
@@ -67,6 +70,7 @@ export default {
          const nav=performance.getEntriesByType('navigation')[0];
          return {checks,dom:Math.round(nav?.domContentLoadedEventEnd||0),width:w,height:h};
        });
+       stage=mobile?'mobile screenshot':'desktop screenshot';
        const bytes=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
        return {metrics,bytes};
      }
@@ -75,6 +79,7 @@ export default {
      const jpeg=new Uint8Array(desktop.bytes.length+mobile.bytes.length);
      jpeg.set(desktop.bytes);jpeg.set(mobile.bytes,desktop.bytes.length);
      const report=JSON.stringify({desktop:desktop.metrics,mobile:mobile.metrics});
+     stage='saving screenshots';
      const expires=Date.now()+4*86400000;
      // A single SQLite statement serializes the quota check with the write.
      const [result]=await db.batch([db.prepare(`INSERT OR IGNORE INTO captures(scan,owner,expires,jpeg)
@@ -84,7 +89,7 @@ export default {
        db.prepare('INSERT OR IGNORE INTO visual_reports(scan,split,report) SELECT scan,?,? FROM captures WHERE scan=? AND owner=? AND expires=?')
          .bind(desktop.bytes.length,report,id,owner,expires)]);
      return result.meta.changes?Response.json({expires,bytes:jpeg.byteLength}):Response.json({error:'Capture already exists or 10 MB limit reached.'},{status:409});
-   }catch{return Response.json({error:'Browser unavailable or page could not be rendered. Try again later.'},{status:503});}
+   }catch{return Response.json({error:'Capture failed during '+stage+'. Try again later.'},{status:503});}
    finally{if(browser)await browser.close().catch(()=>{});}
  }
 };
