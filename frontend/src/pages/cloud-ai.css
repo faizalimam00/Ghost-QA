@@ -1,0 +1,21 @@
+.ai-workspace{container-type:inline-size}
+.ai-title,.ai-between,.ai-section{display:flex;align-items:center;gap:12px}
+.ai-title,.ai-between{justify-content:space-between;flex-wrap:wrap}
+.ai-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:start}
+.ai-panel{border:1px solid rgba(127,127,127,.18);border-radius:14px!important;box-shadow:none!important;min-width:0}
+.ai-section-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex-shrink:0}
+.ai-provider-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.ai-provider.MuiButton-root{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:76px;padding:8px 4px;font-size:.73rem;line-height:1.2;border-color:rgba(127,127,127,.22);transition:background .18s,border .18s,transform .18s;text-transform:none;overflow-wrap:anywhere}
+.ai-provider.MuiButton-root:hover{transform:translateY(-2px)}
+.ai-provider.MuiButton-root.active{border-color:currentColor;background:rgba(182,58,35,.075)}
+.ai-provider-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgba(127,127,127,.10);font-weight:750;font-size:17px}
+.ai-provider-check{position:absolute;top:5px;right:5px;animation:ai-in .2s ease-out}
+.ai-key-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.ai-stage{display:flex;gap:10px;align-items:center;min-height:29px}
+.ai-stage-icon{width:20px;display:grid;place-items:center}
+.ai-stage-dot{width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%}
+.ai-empty{border:1px dashed;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:125px;padding:15px}
+@keyframes ai-in{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@container(max-width:900px){.ai-grid{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:560px){.ai-provider-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ai-key-row{grid-template-columns:1fr}.ai-title{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.ai-workspace *{transition:none!important;animation:none!important;transform:none!important}}

@@ -92,3 +92,20 @@ test('crawler checkbox rules are allowlisted, deduplicated and isolated from wil
  assert.equal(discoveryFiles('https://example.com',['/'],'','',true,false,{customSitemap:'javascript:alert(1)'}).robots,'');
  assert.match(discoveryFiles('https://example.com',['/'],'','',true,false,true).robots,/User-agent: GPTBot\nUser-agent: Google-Extended\nDisallow: \//);
 });
+test('BYOK catalog uses provider-specific fixed URLs, filters non-text models and protects credentials',async()=>{
+ const {listProviderModels}=await import('./modelCatalog.js');
+ const key='fixture-key-abc';
+ const endpoints={openai:'https://api.openai.com/v1/models',openrouter:'https://openrouter.ai/api/v1/models/user',groq:'https://api.groq.com/openai/v1/models',deepseek:'https://api.deepseek.com/models',gemini:'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000'};
+ for(const [provider,endpoint] of Object.entries(endpoints)){
+  const result=await listProviderModels({provider,key},async(url,init)=>{
+   assert.equal(url,endpoint);assert.equal(init.method,'GET');assert.equal(init.redirect,'error');assert(!url.includes(key));assert.equal(init.body,undefined);
+   if(provider==='gemini'){assert.equal(init.headers['x-goog-api-key'],key);assert.equal(init.headers.Authorization,undefined);return Response.json({models:[{name:'models/gemini-test',displayName:'Gemini Test',supportedGenerationMethods:['generateContent']},{name:'models/embedding-test',supportedGenerationMethods:['embedContent']},{name:'models/imagen-test',supportedGenerationMethods:['generateContent']}]});}
+   assert.equal(init.headers.Authorization,'Bearer '+key);return Response.json({data:[{id:'test-chat',name:'Test Chat'},{id:'test-chat'},{id:'text-embedding-test'},{id:'invalid email@example.com'},{id:'test-audio',architecture:{output_modalities:['audio']}},{id:'inactive',active:false},{id:key,name:key}]});
+  });
+  assert.deepEqual(result.models,[provider==='gemini'?{id:'gemini-test',name:'Gemini Test'}:{id:'test-chat',name:'Test Chat'}]);assert.equal(result.truncated,false);
+ }
+ await assert.rejects(()=>listProviderModels({provider:'https://evil.example',key},async()=>{throw Error('must not fetch')}),{status:400});
+ await assert.rejects(()=>listProviderModels({provider:'openai',key},async()=>new Response(key,{status:401})),e=>e.status===502&&!e.message.includes(key));
+ await assert.rejects(()=>listProviderModels({provider:'openai',key},async()=>new Response('bad JSON')),e=>e.status===502&&!e.message.includes(key));
+ const capped=await listProviderModels({provider:'openai',key},async()=>Response.json({data:Array.from({length:1001},(_,i)=>({id:'test-'+i}))}));assert.equal(capped.models.length,1000);assert.equal(capped.truncated,true);
+});
