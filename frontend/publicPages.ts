@@ -1,6 +1,6 @@
 import type {Plugin} from 'vite';
 const pages=[
- ['','Website QA and technical SEO','Catch bugs before launch.','Check desktop and mobile layouts, review search visibility and compare releases with GhostQA.'],
+ ['','Website QA and technical SEO','Catch bugs. Build better. Ship confidently.','Deep website audits, technical SEO, security observations and AI-assisted repair prompts in one connected workspace.'],
  ['docs','Scanning guides','GhostQA documentation','Learn how to run a scan, review browser previews, interpret quality checks and verify fixes against a previous release.'],
  ['api-reference','API reference','GhostQA API reference','Use the GhostQA REST API to create projects, schedule a scan from your deployment workflow and export its findings.'],
  ['robots','robots.txt generator','Generate a robots.txt file','Create crawl rules for a public site and include your sitemap. Review the file before publishing it at the domain root.'],
