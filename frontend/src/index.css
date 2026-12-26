@@ -46,3 +46,4 @@ html, body {
 @media(max-width:800px){.gAuth{grid-template-columns:minmax(0,1fr);padding:18px;background:radial-gradient(ellipse at top,#fa89634a,transparent 66%)}.gAuth aside{display:none}.publicPanel.MuiContainer-root{padding-top:105px}.publicPanel .MuiPaper-root,.workMain .MuiPaper-root{max-width:100%}.publicPanel .MuiStack-root,.workMain .MuiStack-root{min-width:0}}
 .gScores>div{padding-inline:8px}.gScores .MuiTypography-h5{font-size:clamp(24px,2.2vw,35px);font-weight:560;margin-top:6px;letter-spacing:-.045em}
 @media(min-width:900px){.gScores>div+div{border-left:1px solid #8883;padding-left:24px}}
+.gScores>div{display:flex;flex-direction:column;justify-content:space-between}

@@ -63,10 +63,10 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {!shot&&!waiting&&<Alert severity="info">{!scan.config.renderer?'Browser rendering is unavailable.':state&&state!=='ready'?state:'No current preview. Capture both screen sizes to inspect this page.'}</Alert>}
  {shot&&<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'minmax(0,1fr) 330px'},gap:2}}>
  <Paper sx={{p:2,minWidth:0}}><Box sx={{...row,mb:2}}>
- <Box>{(['desktop','mobile'] as const).filter(d=>shot.report||d==='desktop').map(d=><Button key={d} variant={device===d?'contained':'text'} onClick={()=>{setDevice(d);select('')}}>{d==='desktop'?'Desktop':'Mobile'}</Button>)}</Box>
+ <Box>{(['desktop','mobile'] as const).filter(d=>shot.report||d==='desktop').map(d=><Button key={d} aria-pressed={device===d} variant={device===d?'contained':'text'} onClick={()=>{setDevice(d);select('')}}>{d==='desktop'?'Desktop':'Mobile'}</Button>)}</Box>
  <Button href={image} download={'ghostqa-'+device+'.jpg'}>Download JPEG</Button></Box>
  <Box sx={{position:'relative',overflow:'hidden',maxWidth:device==='mobile'?320:1280,mx:'auto',border:1,borderColor:'divider'}}>
- <img key={image} src={image} alt={device+' preview of '+scan.target_url} style={{width:'100%',display:'block'}} onError={()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})}/>
+ <img key={image} width={device==='desktop'?1280:390} height={device==='desktop'?800:844} src={image} alt={device+' preview of '+scan.target_url} style={{width:'100%',height:'auto',display:'block'}} onError={()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})}/>
  {rect&&<Box sx={{position:'absolute',outline:'3px solid #f05222',background:'#ff870033',...Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,v+'%']))}}/>}</Box>
  <Typography variant="body2" color="text.secondary" sx={{mt:2}}>{device==='mobile'?'390 × 844 responsive preview':'1280 × 800'} · Third-party resources blocked. Only the first screen of the target URL is captured.</Typography></Paper>
  <Paper sx={{p:2}}><Typography variant="h6">Layout checks</Typography>

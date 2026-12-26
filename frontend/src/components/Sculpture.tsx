@@ -3,7 +3,7 @@ import * as T from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-const colors=[0xff5923,0xff7332,0x5675ed,0x04a793,0x9668ea,0xff4823];
+const colors=[0xff5923,0xf6681b,0x5675ed,0x04a793,0x9668ea,0xff4823];
 const marks=['M5 6h22v20H5z M5 12h22 M10 19l4 4 8-8','M10 3h12q2 0 2 2v22q0 2-2 2H10q-2 0-2-2V5q0-2 2-2 M15 25h2','M11 10l-7 6 7 6 M21 10l7 6-7 6 M18 6l-4 20','M16 3l11 5v8q-1 8-11 13Q6 24 5 16V8z M11 16l4 4 7-8','M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2Z','M6 14a10 10 0 0 1 18-5l3 4 M27 6v7h-7 M26 18A10 10 0 0 1 8 23l-3-4 M5 26v-7h7'];
 export default function Sculpture({progress}:{progress:{current:number}}){
  const ref=useRef<HTMLCanvasElement>(null);
@@ -14,9 +14,11 @@ export default function Sculpture({progress}:{progress:{current:number}}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,50);
   const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
   const env=gen.fromScene(room,.04);scene.environment=env.texture;room.dispose();gen.dispose();
-  scene.fog=new T.FogExp2(0xffe6d9,.057);
+  scene.fog=new T.FogExp2(0xffe6d9,.045);
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=.86;
   const ghost=new T.Group(),tunnel=new T.Group();scene.add(ghost,tunnel);
-  const shell=new T.MeshStandardMaterial({color:0xfffbf5,metalness:.26,roughness:.22,side:T.DoubleSide});
+  const shell=new T.MeshStandardMaterial({color:0xece7e5,metalness:.42,envMapIntensity:.59,roughness:.29,side:T.DoubleSide});
   const dark=new T.MeshStandardMaterial({color:0x110f19,metalness:.56,roughness:.18});
   const chrome=new T.MeshStandardMaterial({color:0xffffff,metalness:.94,roughness:.16});
   const accent=new T.MeshStandardMaterial({color:colors[0],metalness:.5,roughness:.21,emissive:colors[0],emissiveIntensity:.26});
@@ -32,10 +34,28 @@ export default function Sculpture({progress}:{progress:{current:number}}){
     const eye=new T.Mesh(new T.CapsuleGeometry(.089,.25,8,20),dark);
     eye.position.set(sign*.33,.06,1.005);eye.rotation.y=sign*.3;ghost.add(eye);
   }
-  const key=new T.DirectionalLight(0xffffff,2.05);key.position.set(-3,5,4);
+  const key=new T.DirectionalLight(0xfffaff,2.75);key.position.set(-3,5,4);
   const glow=new T.PointLight(colors[0],24,9);glow.position.set(1.8,-1.5,-.65);scene.add(key,glow);
+  // Each portal shares a circular profile and five matching cross sections.
+  const profiles=[(a:number)=>.87/Math.pow(Math.cos(a)**8+Math.sin(a)**8,1/8),
+    (a:number)=>.88+.12*Math.cos(4*a),
+    (a:number)=>.88/Math.cos(((a+Math.PI/6)%(Math.PI/3))-Math.PI/6),
+    (a:number)=>.88+.15*Math.sin(5*a),
+    (a:number)=>.86+.16*Math.cos(2*a)];
+  const hoops=[.103,.024].map(radius=>{
+    const geometry=new T.TorusGeometry(2.18,radius,12,116);
+    geometry.morphAttributes.position=profiles.map(shape=>{
+      const coords=geometry.attributes.position.clone();
+      for(let k=0;k<coords.count;k++){
+        const x=coords.getX(k),y=coords.getY(k),scale=shape(Math.atan2(y,x)+Math.PI*2);
+        coords.setXY(k,x*scale,y*scale);
+      }
+      return coords;
+    });
+    return geometry;
+  });
   const loops=Array.from({length:21},(_,i)=>{
-    const ring=new T.Mesh(new T.TorusGeometry(2.18,i%3===0?.103:.024,12,116),i%3===0?chrome:accent);
+    const ring=new T.Mesh(hoops[i%3===0?0:1],i%3===0?chrome:accent);
     tunnel.add(ring);return ring;
   });
   const icons=marks.map(path=>{
@@ -58,7 +78,7 @@ export default function Sculpture({progress}:{progress:{current:number}}){
    const t=now*.001,p=progress.current,i=Math.floor(p),u=p-i;
    const tint=accent.color.setHex(colors[i]).lerp(new T.Color(colors[Math.min(i+1,5)]),u);
    accent.emissive.copy(tint);glow.color.copy(tint);scene.fog!.color.copy(tint).lerp(new T.Color(0xffffff),.65);
-   camera.position.z=(6.9-.92*Math.sin(u*Math.PI))/Math.min(1,camera.aspect);
+   camera.position.z=(7.9-1.05*Math.sin(u*Math.PI))/Math.min(1,camera.aspect);
    camera.position.x=.28*Math.sin(p*2.1)+px*.22;
    camera.lookAt(0,0,0);
    ghost.rotation.set(.07+py*.18,-.31+.36*Math.sin(p*2)+px*.45,-.13+.12*Math.sin(t*.87+p));
@@ -70,6 +90,8 @@ export default function Sculpture({progress}:{progress:{current:number}}){
     ring.position.set(.38*Math.sin(z*.32+p),.22*Math.cos(z*.44),z-.95);
     ring.rotation.set(.14*Math.sin(j+p),.29*Math.cos(z*.15+p),0);
     ring.scale.set(1.04,.92,1);
+    const weights=ring.morphTargetInfluences!;
+    for(let k=0;k<weights.length;k++)weights[k]=Math.max(0,1-Math.abs(p-k-1));
    });
    icons.forEach((badge,j)=>{
     const theta=(j-p)*Math.PI/3-.55+t*.026;
@@ -78,7 +100,8 @@ export default function Sculpture({progress}:{progress:{current:number}}){
     badge.scale.setScalar(.66+.43*Math.max(0,1-Math.abs(j-p)));
     badge.material=Math.abs(j-p)<.5?accent:dark;
    });
-   renderer.render(scene,camera);canvas.style.opacity='1';canvas.dataset.ready='true';
+   renderer.render(scene,camera);
+   if(!canvas.dataset.ready){canvas.style.opacity='1';canvas.dataset.ready='true'}
   }
   const start=()=>{cancelAnimationFrame(frame);if(visible&&!document.hidden)frame=requestAnimationFrame(draw)};
   const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;start()});observer.observe(canvas);
