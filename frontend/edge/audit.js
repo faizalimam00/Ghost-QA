@@ -1,3 +1,4 @@
+import {domainProfile,passiveSecurity} from './domain.js';
 import {sourceReview,result,discoveryCheck} from './quality.js';
 // Bounded public HTTPS HTML audit. No browser automation or JavaScript execution.
 export function normalizeTarget(input) {
@@ -82,14 +83,19 @@ async function inspect(url,depth,observation={}) {
   m.title=m.title.trim();m.description=m.description.trim();
   const quality=review.finish(ttfb,new TextEncoder().encode(html).length);
   const headers=res.headers;
+  const {technology,databaseError}=passiveSecurity(headers,html);
+  if(databaseError)quality.push(result('Security','Database error disclosure',false,'Database error signature in public HTML','Review server-side error handling and parameterized queries in your authorized codebase. This is not proof of SQL injection.','High'));
+  for(const [name,header,fix] of [['Referrer policy','referrer-policy','Set a suitable privacy-preserving Referrer-Policy.'],['Permissions policy','permissions-policy','Restrict unneeded browser capabilities using Permissions-Policy.']])quality.push(result('Security',name,!!headers.get(header),headers.get(header)?.slice(0,240)||'Header not observed',fix,'Low'));
+
   for(const [name,header,fix] of [
     ['Content Security Policy','content-security-policy','Define and test a restrictive CSP appropriate to the application.'],
     ['MIME sniffing protection','x-content-type-options','Set X-Content-Type-Options: nosniff.'],
     ['HTTPS enforcement','strict-transport-security','Consider HSTS after confirming all intended traffic supports HTTPS.']
   ])quality.push(result('Security',name,header==='x-content-type-options'?headers.get(header)?.toLowerCase()==='nosniff':!!headers.get(header),headers.get(header)?.slice(0,300)||'Header not observed',fix,'Medium'));
   quality.push(result('Security','Framing protection',!!headers.get('x-frame-options')||/(?:^|;)\s*frame-ancestors\s+/i.test(headers.get('content-security-policy')||''),'Response header check only','Configure appropriate frame-ancestors or X-Frame-Options.','Medium'));
+  if(res.status===200&&/^(?:404(?:\b|\s)|page not found\b|not found$)/i.test(m.title))quality.push(result('SEO','Possible soft 404',false,'HTTP 200 with a not-found page title','Verify rendered content and route intent; return 404 or 410 for removed or nonexistent pages.','Medium'));
   if(chain.length)quality.push(result('Links','Redirect chain',false,chain.map(x=>x.status+' '+x.url).join(' → ')+' → '+finalUrl,'Update internal links and sitemap entries to the intended final URL.','Low'));
-  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality,seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
+  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality,technology,seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
 }
 // Avoid query traps and routes likely to mutate state or expose private areas.
 function isCrawlCandidate(u,root){
@@ -103,9 +109,10 @@ export function sitemapLocations(xml){
   if(!root||!raw.endsWith('</'+root+'>'))return {index:false,urls:[]};
   return {index:root==='sitemapindex',urls:[...raw.matchAll(/<loc>\s*([^<>]+?)\s*<\/loc>/gi)].map(m=>m[1].replace(/&amp;/g,'&')).slice(0,300)};
 }
-export async function auditSite(target,maxPages,excluded=[]) {
+export async function auditSite(target,maxPages,excluded=[],deep=false) {
   const root=normalizeTarget(target); await checkPublicHost(root.hostname);
   const max=Math.max(1,Math.min(20,Math.floor(Number(maxPages)||1)));
+  const domainPromise=deep?domainProfile(root.hostname):Promise.resolve(null);
   const first=await inspect(root.href,0); const pages=[first],errors=[];
   const seen=new Set([root.href,first.url]),outcomes=new Map([[root.href,{status:first.status_code,finalUrl:first.url}],[first.url,{status:first.status_code,finalUrl:first.url}]]);
   const queue=[],discovered=new Set([root.href]);
@@ -186,5 +193,5 @@ export async function auditSite(target,maxPages,excluded=[]) {
     p.dom_summary.quality.push(result('Links',l.url,verdict,(o.status?'HTTP '+o.status:'No verified response')+(o.chain?.length?' via '+o.chain.length+' redirect(s) to '+o.finalUrl:''),'Check the destination and update or remove the source link.',o.status===404||o.status===410?'High':'Medium'));
   }
   for(const f of first.dom_summary.seo.discovery_files)if(f.check)first.dom_summary.quality.push(f.check);
-  return {pages,discovered:discovered.size,attempted,errors};
+  return {pages,discovered:discovered.size,attempted,errors,domain:await domainPromise,httpOutcomes:[...outcomes].map(([url,o])=>({url,status:o.status||null,finalUrl:o.finalUrl||null,redirects:o.chain?.length||0}))};
 }

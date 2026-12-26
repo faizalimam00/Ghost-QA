@@ -113,3 +113,26 @@ test('release gate endpoint enforces ownership, matching targets and earlier bas
  assert.equal((await req('/scans/gate-new/release-gate?baseline=gate-other','GET',undefined,a.access_token)).status,400);
  assert.equal((await req('/scans/gate-new/release-gate?baseline=gate-old','GET',undefined,b.access_token)).status,404);
 });
+test('scoped API tokens are owner-bound, hashed, revocable and cannot mint tokens',async()=>{
+ const a=await (await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'})).json();
+ const b=await (await req('/auth/login','POST',{email:'b@example.com',password:'long-password-456'})).json();
+ const res=await req('/api-tokens','POST',{label:'CI integration'},a.access_token);
+ assert.equal(res.status,201);const {id,token}=await res.json();assert.match(token,/^gqa_[a-f0-9]{64}$/);
+ assert.notEqual(sqlite.prepare('SELECT digest FROM api_tokens WHERE id=?').get(id).digest,token);
+ assert.equal((await req('/scans','GET',undefined,token)).status,200);
+ assert.equal((await req('/scans/s4','GET',undefined,token)).status,404);
+ assert.equal((await req('/api-tokens','POST',{label:'nested'},token)).status,403);
+ assert.equal((await req('/scans/s1','DELETE',undefined,token)).status,403);
+ assert.equal((await req('/scans','POST',{target_url:'example.com'},token)).status,403);
+ assert.equal((await req('/api-tokens/'+id,'DELETE',undefined,b.access_token)).status,200);
+ assert.equal((await req('/scans','GET',undefined,token)).status,200);
+ await req('/api-tokens/'+id,'DELETE',undefined,a.access_token);
+ assert.equal((await req('/scans','GET',undefined,token)).status,401);
+});
+test('comparison history selects only earlier completed same-target scans in owned project',async()=>{
+ const a=await (await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'})).json();
+ const add=(id,date,target,status,project='cmp')=>sqlite.prepare('INSERT INTO scans VALUES(?,?,?,?,?)').run(id,a.user.id,project,date,JSON.stringify({id,created_at:date,target_url:target,status,project_id:project,config:{}}));
+ add('cmp-old','2026-01-01','https://example.com/','completed');add('cmp-new','2026-01-02','https://example.com/','completed');add('cmp-other','2026-01-01','https://example.com/other','completed');add('cmp-run','2026-01-01','https://example.com/','running');add('cmp-proj','2026-01-01','https://example.com/','completed','other');
+ const response=await req('/scans/cmp-new/comparison-history','GET',undefined,a.access_token);
+ assert.equal(response.status,200);assert.deepEqual((await response.json()).scans.map(s=>s.id),['cmp-old']);
+});

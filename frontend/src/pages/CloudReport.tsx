@@ -1,3 +1,5 @@
+import {CopyPrompt} from '../components/CopyPrompt';
+import {repairPrompt} from '../utils/repairPrompt';
 import {QualityReport,QualityChanges} from '../components/QualityReport';
 import {VisualChanges} from '../components/VisualChanges';
 import {useState} from 'react';
@@ -35,8 +37,9 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
    await Promise.all(['scan-detail','dashboard-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
  }});
  const rescan=useMutation({mutationFn:()=>apiRequest<{scan:ScanSummary}>(path+'/rescan',{method:'POST'}),onSuccess:r=>navigate('/app/scans/'+r.scan.id)});
- const candidates=others.filter(s=>s.target_url===scan.target_url&&s.created_at<scan.created_at);
- const id=baseline||candidates.find(s=>s.id===scan.baseline_scan_id)?.id||candidates[0]?.id;
+ const history=useQuery({queryKey:['scan-comparison-history',scan.id],queryFn:()=>apiRequest<{scans:ScanSummary[]}>(path+'/comparison-history'),enabled:tab===2});
+ const candidates=(history.data?.scans||others).filter(s=>s.status==='completed'&&s.target_url===scan.target_url&&s.created_at<scan.created_at);
+ const id=candidates.some(s=>s.id===baseline)?baseline:candidates.find(s=>s.id===scan.baseline_scan_id)?.id||candidates[0]?.id;
  const previous=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:tab===2&&!!id});
  const old=previous.data?.scan;
  const gate=useQuery({queryKey:['release-gate',scan.id,id],queryFn:()=>apiRequest<{status:string;scope:string;new_findings:unknown[];fixed:unknown[];unverified:unknown[];unchecked:number}>(path+'/release-gate?baseline='+encodeURIComponent(id!)),enabled:tab===2&&!!id});
@@ -48,7 +51,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  const image=path+'/capture?device='+device+'&v='+shot?.expires;
  const waiting=state==='pending'||action.isPending;
  const copy=async()=>{
-   const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d].checks.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
+   const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d]?.checks?.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
    try{await navigator.clipboard.writeText(['Verify these visual findings on '+scan.target_url+' at 1280×800 and 390×844. Fix confirmed issues and test both widths.',...lines].join('\n'));notify('Repair prompt copied.')}catch{notify('Clipboard unavailable. Select the findings below.')}
  };
  if(scan.status!=='completed')return <Stack spacing={2}><Typography component="h1" variant="h5">{scan.target_url}</Typography>
@@ -57,9 +60,10 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
  <Box sx={row}><Box><Typography component="h1" variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
  <Box sx={row}><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
+ <Paper sx={{p:2.5}}><Typography variant="h6">Turn findings into fixes</Typography><Typography variant="body2" color="text.secondary" sx={{mb:1}}>Copy a detailed, evidence-based prompt for Cursor, Codex, Lovable or your preferred coding agent. Includes coverage limits and a verification checklist.</Typography><CopyPrompt value={repairPrompt(scan)} label="Copy full repair prompt"/><Button component={Link} to={'/app/ai?scan='+scan.id}>Analyze with AI</Button></Paper>
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
  <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
- {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length+' / '+scan.pages_discovered,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
+ {Object.entries({'SEO score':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile?.checks?.map(c=>c.pass)||[]),'Pages checked':scan.pages.length+' / '+scan.pages_discovered,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
  {scan.pages.some(p=>p.dom_summary.quality!=null)&&tab!==4&&<Box sx={row}><Typography variant="body2">Source quality · {scan.pages.flatMap(p=>(p.dom_summary.quality||[]) as ResultStatus[]).filter(c=>c.status==='review').length} to review</Typography><Button onClick={()=>setTab(4)}>View quality checks</Button></Box>}
  <Tabs variant="scrollable"  allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
  {['Visual inspector','Performance & site map','Compare scans','SEO & discovery','Quality checks'].map(l=><Tab key={l} label={l}/>)}</Tabs>
@@ -83,8 +87,13 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {metrics&&<Button onClick={copy}>Copy visual QA prompt</Button>}<Typography role="status" variant="body2">{message}</Typography></Paper></Box>}
  <Box sx={row}><Typography variant="body2">{(Number(scan.config.storage||0)/1e6).toFixed(2)} {scan.config.capture_unlimited?'MB (development mode)':'/ 10 MB'} · {shot?'Expires '+new Date(shot.expires).toLocaleString():'Private previews expire in four days'}</Typography>
  {!!scan.config.renderer&&<Button disabled={waiting} color={shot?'error':'primary'} variant="outlined" onClick={()=>{if(!shot||window.confirm('Delete this scan’s saved previews?'))action.mutate()}}>{shot?'Delete previews':'Capture screenshots'}</Button>}</Box></>}
- {tab===4&&<QualityReport scan={scan}/>}
+ {tab===4&&<><QualityReport scan={scan}/><Paper sx={{p:3}}><Typography variant="h6">Security & technology evidence</Typography><Typography color="text.secondary" variant="body2">Observed HTTP headers and HTML signatures may be hidden or misleading. SQL injection, CVE exploitability, authentication and database access are not tested. Review source code and authorized staging tests for these.</Typography>{scan.pages.flatMap(p=>((p.dom_summary.technology||[]) as {source:string;value:string}[]).map((t,i)=><Box key={p.id+i} sx={{py:1,borderBottom:1,borderColor:'divider'}}><b>{t.source}</b> · {t.value}<Typography variant="caption" display="block">{p.url}</Typography></Box>))}{!scan.pages.some(p=>(p.dom_summary.technology as unknown[]|undefined)?.length)&&<Typography sx={{mt:1}}>No technology signatures stored. Rescan for the new checks.</Typography>}</Paper></>}
  {tab===1&&<Paper sx={{p:3}}>
+ <Typography variant="h6">Domain & DNS</Typography><Typography variant="body2" color="text.secondary">Public DNS answers from Cloudflare's resolver, sampled during the scan. Not an internal network or DNS security audit.</Typography>
+ {scan.summary.domain?.length?scan.summary.domain.map(d=><Box key={d.type} sx={{py:1,borderBottom:1,borderColor:'divider'}}><b>{d.type}</b> · {d.status}<Typography variant="body2">{d.records.join(' · ')||'No observed records'}</Typography></Box>):<Alert severity="info" sx={{my:2}}>Run a new deep scan for DNS records.</Alert>}
+ <Typography variant="h6" sx={{mt:3}}>HTTP outcomes</Typography><Typography variant="body2" color="text.secondary">Includes failed and non-HTML requests, not just successful pages. A missing response is not a 404.</Typography>
+ {scan.summary.http_outcomes?.map(o=><Box key={o.url} sx={{...row,py:.75,borderBottom:1,borderColor:'divider'}}><Typography variant="body2">{o.url}</Typography><Typography color={o.status&&o.status>=400?'error.main':'text.secondary'}>{o.status??'Unverified'}{o.redirects?' · '+o.redirects+' redirects':''}</Typography></Box>)}
+
  {runtime&&<Box sx={{mb:3}}><Typography variant="h6">Browser diagnostics</Typography>
  <Typography variant="body2">Counts cover one Chromium session at both widths. Intentional blocks can cause console errors. No log messages are stored.</Typography>
  <Box sx={{...row,mt:2}}>{Object.entries({exceptions:'Page exceptions',consoleErrors:'Console errors',requests:'Allowed requests',blocked:'Blocked by policy',failed:'Network failures',httpErrors:'HTTP errors'}).map(([key,label])=><Box key={key}><Typography variant="body2">{label}</Typography><b>{runtime[key]}</b></Box>)}</Box></Box>}<Typography variant="h6">Navigation timing</Typography>
@@ -95,8 +104,8 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {p.title&&<Typography variant="body2">{p.url}</Typography>}
  {!!p.internal_links?.length&&<details><summary>{p.internal_links.length} internal links</summary>{p.internal_links.map((l,i)=><div key={i}>{l.url}</div>)}</details>}</Box>)}
  {scan.limitations.map((l,i)=><Typography key={i} variant="body2" color="text.secondary" sx={{mt:2}}>{l}</Typography>)}</Paper>}
- {tab===2&&(!id?<Alert severity="info">Rescan this URL to compare results in the new report.</Alert>:<>
- <TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
+ {tab===2&&(history.isLoading?<LinearProgress/>:history.isError?<Alert severity="error" action={<Button onClick={()=>history.refetch()}>Retry</Button>}>Could not load scan history.</Alert>:!id?<Alert severity="info" action={<Button disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan now</Button>}>No earlier completed scan of this exact URL is available. Run a second scan, then compare in its report.</Alert>:<>
+ <Typography variant="h6">Compare against an earlier scan</Typography><Typography variant="body2" color="text.secondary">Choose a completed audit of the same URL. Results compare actual observations; missing coverage is not a fix.</Typography><TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
  {previous.isLoading&&<LinearProgress/>}{previous.isError&&<Alert severity="error">Earlier report unavailable.</Alert>}
  {old&&<Paper sx={{p:2}}>
  {gate.isLoading&&<LinearProgress/>}

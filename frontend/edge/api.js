@@ -1,9 +1,12 @@
+import {analyzeScan,SCAN_SYSTEM_PROMPT} from './scanAi.js';
 import {auditSite,normalizeTarget} from './audit.js';
 import {releaseGate} from './releaseGate.js';
 import {QA_SCHEMA} from './qa.js';
 import {qaRoutes,deleteProjectQA} from './qaRoutes.js';
 const schema=[
  ...QA_SCHEMA,
+ 'CREATE TABLE IF NOT EXISTS api_tokens(id TEXT PRIMARY KEY,owner TEXT NOT NULL,digest TEXT UNIQUE NOT NULL,label TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS api_tokens_owner ON api_tokens(owner)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL)',
  'CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires)',
@@ -66,6 +69,8 @@ export async function handle(request,env,context){
   const bearer=authorization.startsWith('Bearer ')?authorization.slice(7):'';
   const token=bearer||cookie(request,'ghostqa_session');
   const tokenHash=/^[0-9a-f]{64}$/.test(token)?await hash(token):'';
+  const apiDigest=/^gqa_[a-f0-9]{64}$/.test(bearer)?await hash(bearer):'';
+  const apiToken=apiDigest?await first('SELECT t.id token_id,u.* FROM api_tokens t JOIN users u ON u.id=t.owner WHERE t.digest=? AND t.expires>?',apiDigest,Date.now()):null;
   const session=tokenHash?await first('SELECT s.csrf,u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?',tokenHash,Date.now()):null;
   const mutation=!['GET','HEAD','OPTIONS'].includes(method);
   if(mutation&&!bearer&&(request.headers.has('Origin')||token)&&request.headers.get('Origin')!==u.origin)return error('Same-origin request required.',403);
@@ -105,8 +110,28 @@ export async function handle(request,env,context){
     if(!user||!constantEqual(digest,user.password))fail('Invalid credentials.',401);
     return signIn(user);
   }
-  if(!session)return error('Authentication required.',401);
-  const owner=session.id;
+  if(!session&&!apiToken)return error('Authentication required.',401);
+  const owner=(session||apiToken).id;
+  if(apiToken){
+    if(!((method==='GET'&&(/^\/scans(?:\/[^/]+(?:\/(?:comparison-history|release-gate|export\/json|export\/html))?)?$/.test(path)||/^\/projects(?:\/[^/]+)?$/.test(path)))||(method==='POST'&&path==='/scans')))return error('API token scope permits scan creation and reading scans/projects only.',403);
+    await limit('api-token:'+apiToken.token_id,60,60000);
+    await limit('api-owner:'+owner,120,60000);
+  }
+  if(path==='/api-tokens'&&method==='GET')return json({tokens:await rows('SELECT id,label,created,expires FROM api_tokens WHERE owner=? AND expires>? ORDER BY created DESC',owner,Date.now())});
+  if(path==='/api-tokens'&&method==='POST'){
+    await limit('api-token-create:'+owner,10,86400000);
+    const b=await body(request),label=text(b.label,80);
+    if(!label)fail('Enter a token label.');
+    const secret='gqa_'+rand(),id=uuid(),created=Date.now(),expires=created+30*86400000;
+    const insert=await run('INSERT INTO api_tokens(id,owner,digest,label,created,expires) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM api_tokens WHERE owner=? AND expires>?)<5',id,owner,await hash(secret),label,created,expires,owner,created);
+    if(!insert.meta?.changes)fail('Revoke a token before creating another (maximum five active).',409);
+    await run('DELETE FROM api_tokens WHERE owner=? AND expires<=?',owner,created);
+    return json({id,token:secret,expires},201);
+  }
+  const tokenMatch=path.match(/^\/api-tokens\/([a-f0-9-]+)$/);
+  if(tokenMatch&&method==='DELETE'){await run('DELETE FROM api_tokens WHERE id=? AND owner=?',tokenMatch[1],owner);return json({ok:true});}
+  if(path==='/scan-ai/system'&&method==='GET')return json({prompt:SCAN_SYSTEM_PROMPT});
+
   if(path==='/auth/logout'&&method==='POST'){
     await run('DELETE FROM sessions WHERE token=?',tokenHash);
     const r=json({ok:true});for(const k of ['ghostqa_session','ghostqa_csrf_token'])r.headers.append('Set-Cookie',k+'=; Path=/; Secure; SameSite=Strict; Max-Age=0');return r;
@@ -139,8 +164,8 @@ export async function handle(request,env,context){
       try{
         const max=mode==='deep'?Math.max(1,Math.min(20,Math.floor(Number(b.max_pages)||20))):1;
         const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
-        const audit=await auditSite(site.href,max,excluded);
-        scan.config.pages_attempted=audit.attempted;scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
+        const audit=await auditSite(site.href,max,excluded,mode==='deep');
+        scan.summary.domain=audit.domain;scan.summary.http_outcomes=audit.httpOutcomes;scan.config.pages_attempted=audit.attempted;scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
         const quality=audit.pages.flatMap(p=>p.dom_summary.quality);
         scan.checks_completed+=quality.filter(c=>c.status!=='unchecked').length;
         scan.summary.quality={reviews:quality.filter(c=>c.status==='review').length,unchecked:quality.filter(c=>c.status==='unchecked').length};
@@ -236,6 +261,17 @@ export async function handle(request,env,context){
     }
     if(!sub&&method==='DELETE'){await run('DELETE FROM scans WHERE id=? AND user_id=?',id,owner);return json({ok:true});}
     if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
+    if(sub==='comparison-history'&&method==='GET'){
+      const matches=await rows("SELECT data FROM scans WHERE user_id=? AND project_id=? AND created_at<? AND json_extract(data,'$.target_url')=? AND json_extract(data,'$.status')='completed' ORDER BY created_at DESC LIMIT 100",owner,s.project_id,s.created_at,s.target_url);
+      return json({scans:matches.map(parse).map(scanSummary)});
+    }
+    if(sub==='ai-analysis'&&method==='POST'){
+      if(s.status!=='completed')fail('Choose a completed scan.',409);
+      const b=await body(request);if(b.consent!==true)fail('Confirm sending audit findings to the selected provider.',403);
+      await limit('scan-ai:'+owner,10,86400000);
+      const capture=await first('SELECT report FROM visual_reports JOIN captures USING(scan) WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      try{return json({analysis:await analyzeScan({provider:b.provider,model:b.model,key:b.key,scan:s,browser:capture?.report?JSON.parse(capture.report):null})});}catch(e){if(e.status)throw e;fail('AI analysis failed. Check the selected provider and model.',502);}
+    }
     if(sub==='release-gate'&&method==='GET'){
       const baseline=await ownedScan(u.searchParams.get('baseline')||s.baseline_scan_id||'');
       if(!baseline||baseline.id===s.id||baseline.project_id!==s.project_id||baseline.target_url!==s.target_url||baseline.created_at>=s.created_at)return error('Choose an earlier scan of the same target in this project.',400);
