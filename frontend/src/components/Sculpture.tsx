@@ -110,13 +110,15 @@ export default function Sculpture({progress}:{progress:{current:number}}){
    const token=new T.Mesh(new T.CylinderGeometry(.46,.46,.14,48),orange);
    token.geometry.rotateX(Math.PI/2);
    const glyph=new T.Mesh(new T.PlaneGeometry(.62,.62),new T.MeshBasicMaterial({map,alphaTest:.45,toneMapped:false}));
-   glyph.position.z=.072;token.add(glyph);
-   token.position.set(j%2?-2.83:2.83,2.55,-7-j*14.4);tunnel.add(token);return token
+   glyph.position.z=.072;
+   const back=glyph.clone();back.position.z=-.072;back.rotation.y=Math.PI;
+   token.add(glyph,back);
+   token.position.set(j%2?-3.36:3.36,2.55,-7-j*14.4);tunnel.add(token);return token
   });
   const mirror=tunnel.clone();mirror.scale.y=-1;scene.add(mirror);
   const floor=new T.Mesh(new T.PlaneGeometry(16,220),new T.MeshBasicMaterial({color:0xa3a5ad,transparent:true,opacity:.68,depthWrite:false,toneMapped:false}));
   floor.rotation.x=-Math.PI/2;floor.position.z=-95;floor.renderOrder=2;scene.add(floor);
-  // Draw the traveller after the transparent architecture, with a contact shadow.
+  // Composite a soft contact shadow over the reflective floor.
   const shadow=new T.Mesh(new T.PlaneGeometry(4.8,3.6),new T.ShaderMaterial({
     transparent:true,depthWrite:false,vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 st; void main(){gl_FragColor=vec4(.04,.03,.08,.53*(1.-smoothstep(.0,.5,length(st-.5))));}'
@@ -136,7 +138,7 @@ export default function Sculpture({progress}:{progress:{current:number}}){
    frame=requestAnimationFrame(draw);if(now-last<32)return;last=now;
    const t=now*.001,p=progress.current,phase=Math.PI*p;
    const drift=Math.cos(phase),dive=1-drift*drift;
-   const compact=innerWidth<=760,aspect=camera.aspect;
+   const compact=canvas.clientWidth<=760,aspect=camera.aspect;
    const dusk=T.MathUtils.smoothstep(p,2.13,2.95);
    (scene.background as T.Color).copy(sky).lerp(night,dusk);
    scene.fog!.color.copy(scene.background as T.Color);
@@ -145,8 +147,8 @@ export default function Sculpture({progress}:{progress:{current:number}}){
    camera.rotation.set(0,0,.046*Math.sin(2*phase));
    camera.updateProjectionMatrix();
    camera.projectionMatrix.elements[8]=compact?0:-.32*drift;
-   const depth=(6.45+12*dive)/Math.min(1,aspect*1.55);
-   ghost.position.set(camera.position.x+drift*(compact?.22:Math.min(2,.46*aspect))+.43*Math.sin(phase*2),
+   const depth=(7.2+12*dive)/Math.min(1,aspect*1.55);
+   ghost.position.set(camera.position.x+drift*(compact?Math.min(1.24,aspect*1.28):Math.min(2,.51*aspect))+.43*Math.sin(phase*2),
      2.12+.64*dive+.105*Math.sin(t*1.7),camera.position.z-depth);
    ghost.rotation.set(.05+py*.15+.27*dive,-.43*drift+px*.41+3.14*dive,.09*Math.sin(t*1.25)-.43*Math.sin(phase*2));
    ghost.scale.setScalar(1+.09*Math.sin(phase*2));

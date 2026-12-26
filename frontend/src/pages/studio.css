@@ -131,3 +131,8 @@
  .gCaption nav button{width:35px}
  .gTrack:not(.flying) .gCaption{display:flex;bottom:0}
 }
+@media(max-width:760px){
+ .flying .gCopy section,.flying .gCopy section:nth-child(even){padding-top:calc(43svh + 64px)}
+ .gTrack:not(.flying) .gCaption{position:fixed;right:14px;bottom:14px;z-index:9}
+ .gTrack:not(.flying) .gCaption span{display:none}
+}

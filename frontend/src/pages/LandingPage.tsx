@@ -107,7 +107,11 @@ function Journey(){
  }}/>)}</nav>}
  {motion&&<button onClick={()=>{
  const index=view;setPause(!pause);
- requestAnimationFrame(()=>{const el=track.current!;window.scrollTo(0,scrollY+el.getBoundingClientRect().top+el.querySelectorAll<HTMLElement>('.gCopy section')[index].offsetTop)})
+ requestAnimationFrame(()=>{
+  const el=track.current;if(!el)return;
+  const section=el.querySelectorAll<HTMLElement>('.gCopy section')[index];
+  window.scrollTo(0,scrollY+(pause?el.getBoundingClientRect().top+section.offsetTop:section.getBoundingClientRect().top-(index?65:0)))
+ })
  }} aria-label={pause?'Play 3D animation':'Pause 3D animation'}>{pause?<Play size={15}/>:<Pause size={15}/>}</button>}</div></div>
  <div className="gCopy"><section className="gStart">
  <div className="gLabel"><span/>Website QA &amp; technical SEO</div>
@@ -118,7 +122,7 @@ function Journey(){
  <Button type="submit" className="gBtn">Start audit <ArrowRight size={17}/></Button></form>
  <a href="#product" className="gText">Explore the scan report <ArrowDown size={16}/></a></section>
  {chapters.map(({tag,id,title,detail,icon:Icon,label,link},i)=><section key={id} className="gStop" id={id}><article>
- <div className="gLabel"><Icon size={18}/>0{i+1} / {tag}</div><h2>{title}</h2><p>{detail}</p><SceneDetail i={i}/><a href={link} className="gText">{label} <ArrowUpRight size={16}/></a>
+ <div className="gLabel"><Icon size={18}/>0{i+2} / {tag}</div><h2>{title}</h2><p>{detail}</p><SceneDetail i={i}/><a href={link} className="gText">{label} <ArrowUpRight size={16}/></a>
  </article></section>)}</div></div>
 }
 const faq=[
