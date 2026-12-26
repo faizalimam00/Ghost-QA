@@ -1,6 +1,9 @@
 import {auditSite,normalizeTarget} from './audit.js';
 import {releaseGate} from './releaseGate.js';
+import {QA_SCHEMA} from './qa.js';
+import {qaRoutes,deleteProjectQA} from './qaRoutes.js';
 const schema=[
+ ...QA_SCHEMA,
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL)',
  'CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires)',
@@ -57,7 +60,7 @@ export async function handle(request,env,context){
  try{
   if(!u.pathname.startsWith('/api/v1/'))return error('Endpoint not found',404);
   await initialize(db);
-  const capabilities={http_audit:true,browser_rendering:!!env.RENDERER,authenticated_scans:false,ai_providers:false};
+  const capabilities={http_audit:true,browser_rendering:!!env.RENDERER,authenticated_scans:false,ai_providers:false,qa_lab:true,qa_journeys:!!env.RENDERER};
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const authorization=request.headers.get('Authorization')||'';
   const bearer=authorization.startsWith('Bearer ')?authorization.slice(7):'';
@@ -189,13 +192,18 @@ export async function handle(request,env,context){
     if(method==='GET')return json({scans:(await scanRows(u.searchParams.get('project_id'))).map(scanSummary)});
     if(method==='POST')return await createScan(await body(request));
   }
+  const qaMatch=path.match(/^\/qa\/projects\/([^/]+)(?:\/(.*))?$/);
+  if(qaMatch){
+    const project=await ownedProject(qaMatch[1]);if(!project)return error('Project not found.',404);
+    return await qaRoutes({request,env,context,db,owner,project,sub:qaMatch[2],body,limit});
+  }
   const projectMatch=path.match(/^\/projects\/([^/]+)(?:\/(.*))?$/);
   if(projectMatch){
     const [,id,sub]=projectMatch,p=await ownedProject(id);if(!p)return error('Project not found.',404);
     if(sub)return error('Test login and browser profiles require Browser Rendering.',501);
     if(method==='GET')return json({project:await hydrateProject(p),scans:(await scanRows(id)).map(scanSummary)});
     if(method==='PATCH'){const b=await body(request);p.name=text(b.name,100)||p.name;p.description=typeof b.description==='string'?text(b.description,1000):p.description;p.excluded_paths=Array.isArray(b.excluded_paths)?b.excluded_paths.filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,25):p.excluded_paths;p.updated_at=now();await saveProject(p);return json({project:p});}
-    if(method==='DELETE'){await db.batch([q('DELETE FROM scans WHERE project_id=? AND user_id=?',id,owner),q('DELETE FROM projects WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
+    if(method==='DELETE'){await deleteProjectQA(db,id,owner);await db.batch([q('DELETE FROM scans WHERE project_id=? AND user_id=?',id,owner),q('DELETE FROM projects WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
   }
   const scanMatch=path.match(/^\/scans\/([^/]+)(?:\/(.*))?$/);
   if(scanMatch){
