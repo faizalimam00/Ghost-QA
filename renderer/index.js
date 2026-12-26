@@ -25,20 +25,24 @@ export default {
    let browser,stage='launch';
    try{
      browser=await puppeteer.launch(env.BROWSER);
-     async function inspect(width,height,mobile){
-       stage=mobile?'mobile setup':'desktop setup';
-       const page=await browser.newPage();
-       await page.setViewport({width,height,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+     const page=await browser.newPage();
+     await page.setViewport({width:1280,height:800,deviceScaleFactor:1});
      await page.setRequestInterception(true);
      page.on('request',r=>{
        let ok=false;
        try{const url=normalizeTarget(r.url());ok=url.origin===site.origin&&r.method()==='GET'&&(!r.isNavigationRequest()||r.frame()===page.mainFrame());}catch{}
        (ok?r.continue():r.abort()).catch(()=>{});
      });
-       stage=mobile?'mobile navigation':'desktop navigation';
+     stage='desktop navigation';
        const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:8500});
      if(!response?.ok()||new URL(page.url()).origin!==site.origin)throw Error('Navigation failed');
      await page.waitForNetworkIdle({idleTime:350,timeout:1500}).catch(()=>{});
+     async function inspect(mobile){
+       if(mobile){
+         stage='responsive resize';
+         await page.setViewport({width:390,height:844,deviceScaleFactor:1});
+         await page.waitForNetworkIdle({idleTime:500,timeout:1800}).catch(()=>{});
+       }
        stage=mobile?'mobile measurements':'desktop measurements';
        const metrics=await page.evaluate(()=>{
          const root=document.documentElement,w=innerWidth,h=innerHeight;
@@ -72,11 +76,11 @@ export default {
        });
        stage=mobile?'mobile screenshot':'desktop screenshot';
        const bytes=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
-       await page.close().catch(()=>{});
+
        return {metrics,bytes};
      }
-     const desktop=await inspect(1280,800,false);
-     const mobile=await inspect(390,844,true);
+     const desktop=await inspect(false);
+     const mobile=await inspect(true);
      const jpeg=new Uint8Array(desktop.bytes.length+mobile.bytes.length);
      jpeg.set(desktop.bytes);jpeg.set(mobile.bytes,desktop.bytes.length);
      const report=JSON.stringify({desktop:desktop.metrics,mobile:mobile.metrics});

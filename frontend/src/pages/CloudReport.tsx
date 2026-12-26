@@ -68,7 +68,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <Box sx={{position:'relative',overflow:'hidden',maxWidth:device==='mobile'?320:1280,mx:'auto',border:1,borderColor:'divider'}}>
  <img key={image} src={image} alt={device+' preview of '+scan.target_url} style={{width:'100%',display:'block'}} onError={()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})}/>
  {rect&&<Box sx={{position:'absolute',outline:'3px solid #f05222',background:'#ff870033',...Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,v+'%']))}}/>}</Box>
- <Typography variant="body2" color="text.secondary" sx={{mt:2}}>{device==='mobile'?'390 × 844':'1280 × 800'} · Third-party resources blocked. Only the first screen of the target URL is captured.</Typography></Paper>
+ <Typography variant="body2" color="text.secondary" sx={{mt:2}}>{device==='mobile'?'390 × 844 responsive preview':'1280 × 800'} · Third-party resources blocked. Only the first screen of the target URL is captured.</Typography></Paper>
  <Paper sx={{p:2}}><Typography variant="h6">Layout checks</Typography>
  {!metrics&&<Typography>This older preview has no measurements. Delete it and capture again to check both widths.</Typography>}
  {items.map(c=><Box key={c.name} sx={{py:1.5,borderBottom:1,borderColor:'divider'}}><Box sx={row}><b>{c.name}</b><Typography variant="body2" color={c.pass?'success.main':'warning.main'}>{c.pass?'Pass':'Review'}</Typography></Box>
@@ -79,7 +79,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {!!scan.config.renderer&&<Button disabled={waiting} color={shot?'error':'primary'} variant="outlined" onClick={()=>{if(!shot||window.confirm('Delete this scan’s saved previews?'))action.mutate()}}>{shot?'Delete previews':'Capture screenshots'}</Button>}</Box></>}
  {tab===1&&<Paper sx={{p:3}}><Typography variant="h6">Navigation timing</Typography>
  <Typography>HTTP timings measure the response to the audit request. Browser timings measure DOMContentLoaded on a single run.</Typography>
- {shot?.report&&<Typography sx={{my:2}}>Desktop {shot.report.desktop.dom} ms · Mobile {shot.report.mobile.dom} ms</Typography>}
+ {shot?.report&&<Typography sx={{my:2}}>Initial desktop load {shot.report.desktop.dom} ms · Mobile uses the same page resized to 390 px.</Typography>}
  <Typography variant="h6" sx={{mt:3}}>Site map · {scan.pages_discovered} discovered</Typography>
  {scan.pages.map(p=><Box key={p.id} sx={{py:2,borderBottom:1,borderColor:'divider'}}><Box sx={row}><b>{p.title||p.url}</b><span>HTTP {p.status_code} · {p.load_time_ms} ms</span></Box>
  {p.title&&<Typography variant="body2">{p.url}</Typography>}
