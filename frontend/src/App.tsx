@@ -21,6 +21,14 @@ function RouteTitle(){
  useEffect(()=>{
   const names:Record<string,string>={'/':'Visual QA & technical SEO','/pricing':'Pricing','/docs':'Scanning guides','/api-reference':'API reference','/robots':'robots.txt generator','/login':'Sign in','/register':'Create account','/app':'Workspace','/app/scans':'Scan history','/app/projects':'Projects','/app/seo':'SEO & discovery'};
   document.title=(names[pathname]||names[pathname.slice(4)]||(pathname.startsWith('/app/scans/')?'Scan report':'Workspace'))+' · GhostQA';
+  const isPublic=['/','/pricing','/docs','/robots','/api-reference'].includes(pathname);
+  const canonical=document.querySelector<HTMLLinkElement>('link[rel=canonical]')||document.createElement('link');
+  const robots=document.querySelector<HTMLMetaElement>('meta[name=robots]')||document.createElement('meta');
+  if(isPublic){
+   robots.remove();canonical.rel='canonical';canonical.href='https://ghostqa.pages.dev'+pathname;document.head.append(canonical);
+  }else{
+   canonical.remove();robots.name='robots';robots.content='noindex';document.head.append(robots);
+  }
   if(!hash)window.scrollTo(0,0);
  },[pathname,hash]);
  return null;

@@ -136,3 +136,6 @@
  .gTrack:not(.flying) .gCaption{position:fixed;right:14px;bottom:14px;z-index:9}
  .gTrack:not(.flying) .gCaption span{display:none}
 }
+.gNav a,.gText,.gCaption button{min-height:24px;min-width:24px}
+.gNav .gBtn,.gStart .gBtn,.gCaption button,.gNav .hamb{font-size:14px}
+.gNav>a:first-child{min-height:40px}

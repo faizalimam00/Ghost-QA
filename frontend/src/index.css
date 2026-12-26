@@ -47,3 +47,7 @@ html, body {
 .gScores>div{padding-inline:8px}.gScores .MuiTypography-h5{font-size:clamp(24px,2.2vw,35px);font-weight:560;margin-top:6px;letter-spacing:-.045em}
 @media(min-width:900px){.gScores>div+div{border-left:1px solid #8883;padding-left:24px}}
 .gScores>div{display:flex;flex-direction:column;justify-content:space-between}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .public-intro { animation: introShow .15s .7s backwards }
+  @keyframes introShow { from { opacity: 0 } }
+}

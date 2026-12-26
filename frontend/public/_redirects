@@ -1,1 +1,4 @@
-/* /index.html 200
+/app /shell.html 200
+/app/* /shell.html 200
+/login /shell.html 200
+/register /shell.html 200
