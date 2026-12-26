@@ -116,7 +116,7 @@ export function AppLayout() {
       </Box>
 
       <List sx={{ px: 1.25, flex: 1 }}>
-        {navItems.filter(item => !htmlAudit || !["/app/lab", "/app/settings/ai"].includes(item.path)).map((item) => {
+        {navItems.filter(item => !htmlAudit || !["/app/settings/ai"].includes(item.path)).map((item) => {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'

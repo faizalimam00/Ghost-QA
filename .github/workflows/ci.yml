@@ -19,7 +19,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm ci --prefix ..
-      - run: node --experimental-strip-types --test edge/test.mjs edge/quality.test.mjs edge/upgrade.test.mjs
+      - run: node --experimental-strip-types --test edge/test.mjs edge/quality.test.mjs edge/upgrade.test.mjs edge/qa.test.mjs
+      - run: npm install --prefix .. --no-save --package-lock=false playwright@1.62.1
+      - run: cd .. && npx playwright install --with-deps chromium
+      - run: cd .. && node --test renderer/journey.browser.test.mjs
   backend:
     runs-on: ubuntu-latest
     services:

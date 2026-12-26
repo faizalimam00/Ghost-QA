@@ -1,18 +1,62 @@
 import puppeteer from '@cloudflare/puppeteer';
 import {normalizeTarget, checkPublicHost} from '../frontend/edge/audit.js';
+import {prepareQA,runDueMonitors,one,write,verifySite,canRequest} from '../frontend/edge/qa.js';
+import {runSteps} from './journey.js';
 const schema = 'CREATE TABLE IF NOT EXISTS captures (scan TEXT PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE, owner TEXT NOT NULL, expires INTEGER NOT NULL, jpeg BLOB NOT NULL)';
 async function prepare(db){
  await db.batch([schema,'CREATE TABLE IF NOT EXISTS visual_reports (scan TEXT PRIMARY KEY REFERENCES captures(scan) ON DELETE CASCADE, split INTEGER NOT NULL, report TEXT NOT NULL)','CREATE INDEX IF NOT EXISTS capture_expiry ON captures(expires)','CREATE INDEX IF NOT EXISTS capture_owner ON captures(owner)'].map(s=>db.prepare(s)));
+}
+async function runBrowserJourney(env,id,owner){
+ const db=env.DB;
+ await prepareQA(db);
+ const row=await one(db,"SELECT r.*,s.origin,s.challenge FROM qa_runs r JOIN qa_sites s ON s.project=r.project AND s.owner=r.owner JOIN projects p ON p.id=r.project AND p.user_id=r.owner WHERE r.id=? AND r.owner=? AND r.status='running'",id,owner);
+ if(!row)return new Response(null,{status:404});
+ let browser,report;
+ try{
+  if(!await verifySite(row.origin,row.challenge)){
+   report={status:'inconclusive',steps:[],limitations:'Ownership verification no longer succeeds. No browser session started.'};
+  }else{
+   browser=await puppeteer.launch(env.BROWSER);
+   const page=await browser.newPage();
+   await page.setViewport(row.device==='mobile'?{width:390,height:844,deviceScaleFactor:1}:{width:1280,height:800,deviceScaleFactor:1});
+   await page.setBypassServiceWorker(true);
+   await page.setRequestInterception(true);
+   await page.evaluateOnNewDocument(()=>{window.open=()=>null;try{navigator.sendBeacon=()=>false}catch{};for(const name of ['WebSocket','EventSource','WebTransport'])try{Object.defineProperty(window,name,{value:undefined,configurable:false})}catch{}});
+   page.on('popup',p=>p?.close().catch(()=>{}));
+   const runtime={exceptions:0,consoleErrors:0,failed:0,httpErrors:0,blocked:0,blockedWrites:0,blockedNavigations:0};
+   const allowed=new WeakSet();
+   page.on('pageerror',()=>runtime.exceptions++);
+   page.on('console',m=>{if(m.type()==='error')runtime.consoleErrors++});
+   page.on('requestfailed',r=>{if(allowed.has(r))runtime.failed++});
+   page.on('response',r=>{if(allowed.has(r.request())&&r.status()>=400)runtime.httpErrors++});
+   page.on('request',r=>{
+    const nav=r.isNavigationRequest(),method=r.method();
+    const ok=canRequest(r.url(),row.origin,method,nav)&&(!nav||r.frame()===page.mainFrame());
+    if(ok)allowed.add(r);else{runtime.blocked++;if(!['GET','HEAD'].includes(method))runtime.blockedWrites++;if(nav)runtime.blockedNavigations++;}
+    (ok?r.continue():r.abort()).catch(()=>{});
+   });
+   // A hard stop prevents timed-out UI steps from consuming browser resources.
+   let timer;
+   try{report=await Promise.race([runSteps(page,row.origin,JSON.parse(row.steps),runtime),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Journey timeout')),25000)})]);}finally{clearTimeout(timer);}
+  }
+ }catch{report={status:'error',steps:[],limitations:'Browser session unavailable or timed out. No successful outcome is asserted.'};}
+ finally{if(browser)await browser.close().catch(()=>{});}
+ await write(db,"UPDATE qa_runs SET status=?,finished=?,report=? WHERE id=? AND owner=? AND status='running'",report.status,Date.now(),JSON.stringify(report),id,owner);
+ return Response.json({status:report.status});
 }
 export default {
  async scheduled(_,env){
    await prepare(env.DB);
    await env.DB.prepare('DELETE FROM captures WHERE expires<=?').bind(Date.now()).run();
+   await prepareQA(env.DB);
+   await runDueMonitors(env.DB);
  },
  async fetch(req,env){
    // Private service binding only. The Pages Function supplies a previously authorized scan ID.
    if(req.method!=='POST')return new Response(null,{status:405});
    const {id,owner}=await req.json(),db=env.DB;
+   if(new URL(req.url).pathname==='/journey')return await runBrowserJourney(env,id,owner);
+   if(new URL(req.url).pathname!=='/capture')return new Response(null,{status:404});
    const row=await db.prepare("SELECT data FROM scans WHERE id=? AND user_id=? AND json_extract(data,'$.status')='completed'").bind(id,owner).first();
    if(!row)return new Response(null,{status:404});
    const site=normalizeTarget(JSON.parse(row.data).pages?.[0]?.url || JSON.parse(row.data).target_url);
