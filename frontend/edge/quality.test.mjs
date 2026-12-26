@@ -20,7 +20,7 @@ test('discovery checks separate file presence and recognizable structure',()=>{
  ])assert.equal(discoveryCheck('/'+file,body).status,expected)
 });
 test('workerd parses source, checks attempted links, respects exclusions and preserves partial results',async t=>{
- const modules=['audit.js','quality.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
+ const modules=['audit.js','quality.js','security.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
  const seen=[];
  const mf=new Miniflare(convertV4MiniflareOptions({compatibilityDate:'2025-09-01',modules:[
   {type:'ESModule',path:'run.js',contents:"import {auditSite} from './audit.js';export default {async fetch(){return Response.json(await auditSite('https://example.com/',5,['/skip']))}}"},...modules],

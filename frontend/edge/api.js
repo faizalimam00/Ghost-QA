@@ -1,3 +1,4 @@
+import {runAI} from './ai.js';
 import {auditSite,normalizeTarget} from './audit.js';
 const schema=[
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
@@ -131,7 +132,7 @@ export async function handle(request,env,context){
     await saveScan(scan);
     const job=async()=>{
       try{
-        const max=mode==='deep'?Math.max(1,Math.min(5,Number(b.max_pages)||5)):1;
+        const max=mode==='deep'?Math.max(1,Math.min(5,Math.trunc(Number(b.max_pages)||5))):1;
         const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
         const audit=await auditSite(site.href,max,excluded);
         scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
@@ -139,6 +140,7 @@ export async function handle(request,env,context){
         scan.checks_completed+=quality.filter(c=>c.status!=='unchecked').length;
         scan.summary.quality={reviews:quality.filter(c=>c.status==='review').length,unchecked:quality.filter(c=>c.status==='unchecked').length};
         scan.issues_count=scan.summary.quality.reviews+scan.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.filter(c=>c.status==='review').length,0);
+        scan.limitations.push('Security checks are passive response and source observations; no exploitability, TLS grade, authenticated access rules or internal backend configuration were tested.');
         scan.limitations.push('Quality checks sample source HTML. Link results cover attempted destinations only. Discovery checks inspect up to 128 KiB per file and do not validate the complete syntax.');
         scan.summary.site_map_edges=audit.pages.flatMap(p=>p.internal_links.map(l=>({from:p.url,to:l.url,source:'link'}))).slice(0,150);
         scan.limitations.push(...audit.errors);scan.status='completed';
@@ -160,6 +162,7 @@ export async function handle(request,env,context){
     context.waitUntil(job().catch(()=>{}));return json({scan:scanSummary(scan)},201);
   }
   if(path==='/dashboard/summary'&&method==='GET'){
+    await run('DELETE FROM captures WHERE owner=? AND expires<=?',owner,Date.now());
     const metrics=await first(`SELECT
       (SELECT COUNT(*) FROM projects WHERE user_id=?) total_websites,
       (SELECT COUNT(*) FROM scans WHERE user_id=? AND json_extract(data,'$.status')='completed') completed_scans,
@@ -191,7 +194,7 @@ export async function handle(request,env,context){
     if(sub)return error('Test login and browser profiles require Browser Rendering.',501);
     if(method==='GET')return json({project:await hydrateProject(p),scans:(await scanRows(id)).map(scanSummary)});
     if(method==='PATCH'){const b=await body(request);p.name=text(b.name,100)||p.name;p.description=typeof b.description==='string'?text(b.description,1000):p.description;p.excluded_paths=Array.isArray(b.excluded_paths)?b.excluded_paths.filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,25):p.excluded_paths;p.updated_at=now();await saveProject(p);return json({project:p});}
-    if(method==='DELETE'){await db.batch([q('DELETE FROM scans WHERE project_id=? AND user_id=?',id,owner),q('DELETE FROM projects WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
+    if(method==='DELETE'){await db.batch([q('DELETE FROM visual_reports WHERE scan IN (SELECT id FROM scans WHERE project_id=? AND user_id=?)',id,owner),q('DELETE FROM captures WHERE scan IN (SELECT id FROM scans WHERE project_id=? AND user_id=?) AND owner=?',id,owner,owner),q('DELETE FROM scans WHERE project_id=? AND user_id=?',id,owner),q('DELETE FROM projects WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
   }
   const scanMatch=path.match(/^\/scans\/([^/]+)(?:\/(.*))?$/);
   if(scanMatch){
@@ -222,7 +225,7 @@ export async function handle(request,env,context){
       s.config={...s.config,renderer:!!env.RENDERER,storage:usage.bytes,capture:shot||null};
       return json({scan:s});
     }
-    if(!sub&&method==='DELETE'){await run('DELETE FROM scans WHERE id=? AND user_id=?',id,owner);return json({ok:true});}
+    if(!sub&&method==='DELETE'){await db.batch([q('DELETE FROM visual_reports WHERE scan=?',id),q('DELETE FROM captures WHERE scan=? AND owner=?',id,owner),q('DELETE FROM scans WHERE id=? AND user_id=?',id,owner)]);return json({ok:true});}
     if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
     if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id},s);
     if(sub==='stream'&&method==='GET')return new Response(s.events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+(s.status==='running'?': polling\n\n':'event: done\ndata: {}\n\n'),{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}});
@@ -233,6 +236,12 @@ export async function handle(request,env,context){
     }
     if(sub==='export/html'&&method==='GET'){const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return new Response('<!doctype html><meta charset=utf-8><title>GhostQA public HTML audit</title><h1>GhostQA public HTML audit</h1><p>'+esc(s.target_url)+'</p>'+s.limitations.map(x=>'<p>'+esc(x)+'</p>').join('')+s.pages.map(p=>'<h2>'+esc(p.url)+'</h2><ul>'+[...p.dom_summary.seo.checks,...(p.dom_summary.quality||[])].map(c=>'<li>'+esc(c.group||'SEO')+' · '+esc(c.priority||'')+' '+esc(c.name)+': '+esc(c.status)+' — '+esc(c.evidence)+'; '+esc(c.recommendation)+'</li>').join('')+'</ul>').join(''),{headers:{'Content-Type':'text/html; charset=utf-8','Content-Disposition':'attachment; filename="ghostqa-audit.html"','Content-Security-Policy':"default-src 'none'",'Cache-Control':'private, no-store'}});}
     return error('This feature requires the browser scanner or additional integration.',501);
+  }
+  if(path==='/ai-studio'&&method==='POST'){
+    await limit('ai:'+owner,15,3600000);
+    const b=await body(request);
+    if(b.test!==true){const scan=await ownedScan(b.scan_id);if(!scan||scan.status!=='completed')return error('Completed scan not found.',404);if(b.confirmed!==true)return error('Confirm sharing the prompt with your provider.',403);}
+    return json(await runAI({...b,test:b.test===true}));
   }
   if(path==='/ai-providers'&&method==='GET')return json({providers:[],usage_logs:[],capabilities});
   return error('Endpoint not available in Cloudflare HTML audit mode.',501);

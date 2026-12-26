@@ -1,3 +1,4 @@
+import {ReportActions} from '../components/ReportActions';
 import {QualityReport,QualityChanges} from '../components/QualityReport';
 import {VisualChanges} from '../components/VisualChanges';
 import {useState} from 'react';
@@ -34,6 +35,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
    setDevice('desktop');select('');notify('');
    await Promise.all(['scan-detail','dashboard-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
  }});
+ const cancel=useMutation({mutationFn:()=>apiRequest(path+'/cancel',{method:'POST'}),onSuccess:()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})});
  const rescan=useMutation({mutationFn:()=>apiRequest<{scan:ScanSummary}>(path+'/rescan',{method:'POST'}),onSuccess:r=>navigate('/app/scans/'+r.scan.id)});
  const candidates=others.filter(s=>s.target_url===scan.target_url&&s.created_at<scan.created_at);
  const id=baseline||candidates.find(s=>s.id===scan.baseline_scan_id)?.id||candidates[0]?.id;
@@ -47,18 +49,18 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  const image=path+'/capture?device='+device+'&v='+shot?.expires;
  const waiting=state==='pending'||action.isPending;
  const copy=async()=>{
-   const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d].checks.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
+   const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d]?.checks?.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
    try{await navigator.clipboard.writeText(['Verify these visual findings on '+scan.target_url+' at 1280×800 and 390×844. Fix confirmed issues and test both widths.',...lines].join('\n'));notify('Repair prompt copied.')}catch{notify('Clipboard unavailable. Select the findings below.')}
  };
  if(scan.status!=='completed')return <Stack spacing={2}><Typography component="h1" variant="h5">{scan.target_url}</Typography>
- {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button onClick={async()=>{await apiRequest(path+'/cancel',{method:'POST'});client.invalidateQueries({queryKey:['scan-detail',scan.id]})}}>Cancel scan</Button></>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
+ {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel scan</Button>{cancel.error&&<Alert severity="error">{cancel.error.message}</Alert>}</>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
  <Button component={Link} to="/app/scans">Scan history</Button></Stack>;
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
  <Box sx={row}><Box><Typography component="h1" variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
- <Box sx={row}><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
+ <Box sx={row}><ReportActions scan={scan}/><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
  <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
- {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
+ {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile?.checks?.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
  {scan.pages.some(p=>p.dom_summary.quality!=null)&&tab!==4&&<Box sx={row}><Typography variant="body2">Source quality · {scan.pages.flatMap(p=>(p.dom_summary.quality||[]) as ResultStatus[]).filter(c=>c.status==='review').length} to review</Typography><Button onClick={()=>setTab(4)}>View quality checks</Button></Box>}
  <Tabs variant="scrollable"  allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
  {['Visual inspector','Performance & site map','Compare scans','SEO & discovery','Quality checks'].map(l=><Tab key={l} label={l}/>)}</Tabs>

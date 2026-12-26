@@ -40,6 +40,7 @@ export function ProjectsPage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
       setOpen(false);
       setName('');
       setBaseUrl('');
@@ -60,7 +61,7 @@ export function ProjectsPage() {
             Manage your websites, excluded paths and scan history.
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<FolderPlus size={16} />} onClick={() => setOpen(true)}>
+        <Button variant="contained" startIcon={<FolderPlus size={16} />} onClick={() => {setError('');setOpen(true)}}>
           New Project
         </Button>
       </Stack>

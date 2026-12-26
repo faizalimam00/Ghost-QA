@@ -1,3 +1,4 @@
+import {ReportActions} from '../components/ReportActions';
 import {CloudReport} from './CloudReport';
 import { SeoReport } from '../components/SeoReport';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
@@ -423,7 +424,7 @@ export function ScanDetailPage() {
           <Button variant="outlined" startIcon={<RefreshCw size={15} />} onClick={() => rescanMutation.mutate()}>
             Rescan
           </Button>
-          <Button disabled={isHtmlAudit} variant="outlined" startIcon={<Download size={15} />} component="a" href={isHtmlAudit ? undefined : `/api/v1/scans/${scan.id}/export/pdf`}>
+          <ReportActions scan={scan}/><Button disabled={isHtmlAudit} variant="outlined" startIcon={<Download size={15} />} component="a" href={isHtmlAudit ? undefined : `/api/v1/scans/${scan.id}/export/pdf`}>
             PDF
           </Button>
           <Button variant="outlined" component="a" href={`/api/v1/scans/${scan.id}/export/html`}>

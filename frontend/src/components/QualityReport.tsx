@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Alert,Box,Button,Chip,Paper,Stack,Typography} from '@mui/material';
+import {downloadText,fixPrompt} from './reportTools';
 import type {ScanDetail} from '../types/api';
 
 type Result={group:string;name:string;status:'pass'|'review'|'unchecked';priority:string;evidence:string;recommendation:string};
@@ -31,7 +32,7 @@ export function QualityReport({scan}:{scan:ScanDetail}){
   {shown.map(c=><Box key={c.key} sx={{borderTop:1,borderColor:'divider',pt:2}}>
    <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center"><Chip size="small" color={c.status==='pass'?'success':c.status==='unchecked'?'default':c.priority==='High'?'error':'warning'} label={c.status==='review'?c.priority+' priority':c.status==='pass'?'Passed':'Unverified'}/><Typography variant="overline">{c.group}</Typography></Stack>
    <Typography sx={{mt:1,fontWeight:600}}>{c.name}</Typography><Typography variant="body2" color="text.secondary">{c.url}</Typography>
-   <Typography sx={{mt:1}}>{c.evidence}</Typography>{c.status!=='pass'&&<Typography variant="body2">{c.recommendation}</Typography>}
+   <Typography sx={{mt:1}}>{c.evidence}</Typography>{c.status!=='pass'&&<><Typography variant="body2">{c.recommendation}</Typography><Button onClick={()=>downloadText('ghostqa-fix-prompt.txt',fixPrompt(scan,'Verify and remediate this finding',[c]))}>Generate AI fix prompt</Button></>}
   </Box>)}
  </Stack></Paper>
 }

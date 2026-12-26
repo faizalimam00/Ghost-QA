@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {handle} from './api.js';
 import {normalizeTarget,seoChecks} from './audit.js';
 const sqlite=new DatabaseSync(':memory:');
-const db={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>({meta:sqlite.prepare(sql).run(...args)})};}};},batch:async stmts=>Promise.all(stmts.map(s=>s.bind().run()))};
+const db={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>({meta:sqlite.prepare(sql).run(...args)})};}};},batch:async stmts=>Promise.all(stmts.map(s=>s.bind?s.bind().run():s.run()))};
 const env={GHOSTQA_DB:db};
 const context={waitUntil(){}};
 const origin='https://ghostqa.pages.dev';
@@ -99,4 +99,13 @@ test('deep scan starts one render, quick skips it and mobile bytes stay separate
      assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],expected);
    }
  }
+});
+
+test('AI Studio requires auth, ownership and explicit report sharing consent', async()=>{
+ const {access_token,user}=await (await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'})).json();
+ assert.equal((await req('/ai-studio','POST',{test:true,provider:'openai',key:'test',model:'test'})).status,401);
+ const scan=sqlite.prepare("SELECT id FROM scans WHERE user_id=? AND json_extract(data,'$.status')='completed'").get(user.id);
+ assert.equal((await req('/ai-studio','POST',{scan_id:scan.id,confirmed:false},access_token)).status,403);
+ assert.equal((await req('/ai-studio','POST',{scan_id:'s4',confirmed:true},access_token)).status,404);
+ assert.equal((await req('/ai-studio','POST',{scan_id:scan.id,confirmed:true,provider:'http://localhost',key:'test',model:'x',prompt:'test'},access_token)).status,400);
 });
