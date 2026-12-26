@@ -166,14 +166,16 @@ export async function handle(request,env,context){
       (SELECT COUNT(*) FROM captures WHERE owner=? AND expires>?) captures,
       (SELECT COALESCE(SUM(length(jpeg)),0) FROM captures WHERE owner=? AND expires>?) storage`,owner,owner,owner,Date.now(),owner,Date.now());
     const results=await rows(`SELECT s.id, COUNT(c.value) checks,
+      COALESCE(json_extract(s.data,'$.summary.quality.reviews'),0) quality_reviews,
       SUM(CASE WHEN json_extract(c.value,'$.status')='review' THEN 1 ELSE 0 END) reviews
       FROM scans s LEFT JOIN json_each(s.data,'$.pages') p
       LEFT JOIN json_each(p.value,'$.dom_summary.seo.checks') c
       WHERE s.user_id=? GROUP BY s.id`,owner);
     metrics.checks=results.reduce((n,r)=>n+r.checks,0);
     metrics.reviews=results.reduce((n,r)=>n+r.reviews,0);
+    metrics.quality_reviews=results.reduce((n,r)=>n+r.quality_reviews,0);
     const recent=(await rows('SELECT data FROM scans WHERE user_id=? ORDER BY created_at DESC LIMIT 20',owner)).map(parse);
-    return json({metrics,recent_scans:recent.map(s=>({...scanSummary(s),reviews:results.find(r=>r.id===s.id)?.reviews||0}))});
+    return json({metrics,recent_scans:recent.map(s=>({...scanSummary(s),reviews:results.find(r=>r.id===s.id)?.reviews||0,quality_reviews:s.summary?.quality?.reviews||0}))});
   }
   if(path==='/projects'){
     if(method==='GET')return json({projects:await Promise.all((await rows('SELECT data FROM projects WHERE user_id=? LIMIT 20',owner)).map(parse).map(hydrateProject))});
