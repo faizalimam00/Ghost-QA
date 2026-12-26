@@ -11,7 +11,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -19,6 +19,20 @@ import { GhostLogo } from '../components/GhostLogo';
 import { apiRequest } from '../services/api';
 import { useAppStore } from '../stores/appStore';
 import type { User } from '../types/api';
+
+function GoogleSignIn(){
+ const {googleOAuth,googleOnly,authChecked}=useAppStore();
+ const reason=new URLSearchParams(window.location.search).get('oauth');
+ const messages:Record<string,string>={invalid_state:'Your sign-in session expired or was invalid. Please try again.',cancelled:'Google sign-in was cancelled or expired.',provider_error:'Google sign-in could not be completed. Please try again.',unverified:'Google must verify your email before you can sign in.',legacy_account:'An existing password account uses this email. Contact support to securely migrate your existing workspace.'};
+ if(!authChecked)return <Typography variant="body2" color="text.secondary">Checking sign-in options…</Typography>;
+ if(!googleOAuth&&!googleOnly)return null;
+ return <Stack spacing={2} sx={{mb:2.5}}>
+  {reason&&<Alert severity="error">{messages[reason]||'Unable to complete Google sign-in.'}</Alert>}
+  {googleOAuth?<Button component="a" href="/api/v1/auth/google/start" variant="outlined" size="large" fullWidth sx={{textTransform:'none',minHeight:52,borderColor:'divider',color:'text.primary',bgcolor:'background.paper',fontWeight:600}} startIcon={<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.9 6.1-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.5-4.6l-6.6-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.4 0-10-3.6-11.6-8.5H5.6v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.4 27.8a12 12 0 0 1 0-7.6V15H5.6a20 20 0 0 0 0 18z"/><path fill="#EA4335" d="M24 11.7c3.1 0 5.8 1.1 8 3.1l6-5.9A19.2 19.2 0 0 0 24 4 20 20 0 0 0 5.6 15l6.8 5.2C14 15.3 18.6 11.7 24 11.7z"/></svg>}>Continue with Google</Button>:<Alert severity="warning">Google sign-in is temporarily unavailable. Please try again later.</Alert>}
+  <Stack direction="row" spacing={1} alignItems="center"><ShieldCheck size={16}/><Typography variant="caption" color="text.secondary">Secure sign-in. GhostQA never receives your Google password.</Typography></Stack>
+  {googleOnly&&<Typography variant="caption" color="text.secondary">New accounts are created automatically when you sign in.</Typography>}
+ </Stack>;
+}
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -33,7 +47,7 @@ const registerSchema = z.object({
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { setUser, pendingUrl } = useAppStore();
+  const { setUser, pendingUrl, googleOnly, authChecked } = useAppStore();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
 
@@ -81,7 +95,8 @@ export function LoginPage() {
           </Alert>
         )}
 
-        <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <GoogleSignIn/>
+        {authChecked&&!googleOnly&&<><Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <Stack spacing={2}>
             <TextField
               label="Email address"
@@ -127,7 +142,7 @@ export function LoginPage() {
           <Link component={RouterLink} to="/register" color="primary">
             Create an account
           </Link>
-        </Typography>
+        </Typography></>}
       </Box>
     </Box>
   );
@@ -135,7 +150,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { setUser, pendingUrl } = useAppStore();
+  const { setUser, pendingUrl, googleOnly, authChecked } = useAppStore();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
 
@@ -183,7 +198,8 @@ export function RegisterPage() {
           </Alert>
         )}
 
-        <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <GoogleSignIn/>
+        {authChecked&&!googleOnly&&<><Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <Stack spacing={2}>
             <TextField
               label="Full name"
@@ -237,7 +253,7 @@ export function RegisterPage() {
           <Link component={RouterLink} to="/login" color="primary">
             Sign in
           </Link>
-        </Typography>
+        </Typography></>}
       </Box>
     </Box>
   );

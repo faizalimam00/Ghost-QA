@@ -3,6 +3,7 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  auth_provider?: 'google' | 'password';
   created_at: string;
 }
 
