@@ -136,3 +136,17 @@ test('comparison history selects only earlier completed same-target scans in own
  const response=await req('/scans/cmp-new/comparison-history','GET',undefined,a.access_token);
  assert.equal(response.status,200);assert.deepEqual((await response.json()).scans.map(s=>s.id),['cmp-old']);
 });
+test('model discovery requires session auth, limits requests and never returns upstream credentials',async t=>{
+ const original=global.fetch;t.after(()=>{global.fetch=original});
+ const a=await (await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'})).json();
+ const key='fixture-provider-key';let calls=0;
+ global.fetch=async(url,init)=>{calls++;assert.equal(url,'https://api.openai.com/v1/models');assert.equal(init.headers.Authorization,'Bearer '+key);return Response.json({data:[{id:'chat-fixture',name:'Fixture Chat'},{id:key}]});};
+ const payload={provider:'openai',key};
+ assert.equal((await req('/scan-ai/models','POST',payload)).status,401);
+ const apiToken=await (await req('/api-tokens','POST',{label:'restricted'},a.access_token)).json();
+ assert.equal((await req('/scan-ai/models','POST',payload,apiToken.token)).status,403);
+ const r=await req('/scan-ai/models','POST',payload,a.access_token);
+ assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');const raw=await r.text();assert(!raw.includes(key));assert.deepEqual(JSON.parse(raw).models,[{id:'chat-fixture',name:'Fixture Chat'}]);
+ for(let i=1;i<12;i++)assert.equal((await req('/scan-ai/models','POST',payload,a.access_token)).status,200);
+ assert.equal((await req('/scan-ai/models','POST',payload,a.access_token)).status,429);assert.equal(calls,12);
+});

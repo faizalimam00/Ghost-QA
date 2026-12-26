@@ -21,3 +21,9 @@ curl https://ghostqa.pages.dev/api/v1/scans/SCAN_ID -H "Authorization: Bearer $G
 ## AI analysis
 
 Select a completed scan and fixed provider (OpenAI, OpenRouter, Groq, DeepSeek, Gemini OpenAI-compatible endpoint), enter model ID and one-time provider key, then consent. The server sends bounded evidence and a fixed system instruction; no model tools, arbitrary provider URL, redirects, or secret storage. Model output is displayed as inert text, not executed. Prompt injection resistance is defense in depth, not a guarantee; see [OWASP prompt injection prevention](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html). Real providers must be tested with the user's credentials.
+
+### Discover models
+
+Use **AI analysis → Check models** after entering a provider key. GhostQA requests the model catalog from a fixed HTTPS endpoint. OpenRouter uses the authenticated user catalog; Gemini uses the native model-list endpoint with the key header. Clearly non-text-generation models are filtered where metadata or model identifiers indicate that distinction. Results are searchable, capped at 1,000 entries, and manual model-ID entry remains available. A catalog response does not guarantee that a model supports chat completions, that the key has inference permission, or that sufficient credits are available.
+
+The authenticated workspace endpoint `POST /api/v1/scan-ai/models` accepts `{"provider":"openai","key":"YOUR_PROVIDER_KEY"}`. It is not accessible to scoped GhostQA automation tokens. The server sends no scan data during model discovery, does not retain the key, rejects redirects and arbitrary provider URLs, and limits model checks to 12 per account per 10 minutes.

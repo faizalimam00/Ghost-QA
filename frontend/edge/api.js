@@ -1,3 +1,4 @@
+import {listProviderModels} from './modelCatalog.js';
 import {analyzeScan,SCAN_SYSTEM_PROMPT} from './scanAi.js';
 import {auditSite,normalizeTarget} from './audit.js';
 import {releaseGate} from './releaseGate.js';
@@ -131,6 +132,11 @@ export async function handle(request,env,context){
   const tokenMatch=path.match(/^\/api-tokens\/([a-f0-9-]+)$/);
   if(tokenMatch&&method==='DELETE'){await run('DELETE FROM api_tokens WHERE id=? AND owner=?',tokenMatch[1],owner);return json({ok:true});}
   if(path==='/scan-ai/system'&&method==='GET')return json({prompt:SCAN_SYSTEM_PROMPT});
+  if(path==='/scan-ai/models'&&method==='POST'){
+    const b=await body(request);
+    await limit('scan-ai-models:'+owner,12,600000);
+    return json(await listProviderModels({provider:b.provider,key:b.key}));
+  }
 
   if(path==='/auth/logout'&&method==='POST'){
     await run('DELETE FROM sessions WHERE token=?',tokenHash);
