@@ -25,18 +25,18 @@ export default {
    let browser,stage='launch';
    try{
      browser=await puppeteer.launch(env.BROWSER);
-     const page=await browser.newPage();
-     await page.setViewport({width:1280,height:800,deviceScaleFactor:1});
+     async function inspect(width,height,mobile){
+       stage=mobile?'mobile setup':'desktop setup';
+       const page=await browser.newPage();
+       await page.setViewport({width,height,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
      await page.setRequestInterception(true);
      page.on('request',r=>{
        let ok=false;
        try{const url=normalizeTarget(r.url());ok=url.origin===site.origin&&r.method()==='GET'&&(!r.isNavigationRequest()||r.frame()===page.mainFrame());}catch{}
        (ok?r.continue():r.abort()).catch(()=>{});
      });
-     async function inspect(width,height,mobile){
        stage=mobile?'mobile navigation':'desktop navigation';
-       if(mobile)await page.setViewport({width,height,isMobile:true,hasTouch:true,deviceScaleFactor:1});
-       const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:6500});
+       const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:8500});
      if(!response?.ok()||new URL(page.url()).origin!==site.origin)throw Error('Navigation failed');
      await page.waitForNetworkIdle({idleTime:350,timeout:1500}).catch(()=>{});
        stage=mobile?'mobile measurements':'desktop measurements';
@@ -72,6 +72,7 @@ export default {
        });
        stage=mobile?'mobile screenshot':'desktop screenshot';
        const bytes=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
+       await page.close().catch(()=>{});
        return {metrics,bytes};
      }
      const desktop=await inspect(1280,800,false);
