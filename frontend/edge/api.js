@@ -132,16 +132,16 @@ export async function handle(request,env,context){
     if(!saved||!code||code.length>4096||u.searchParams.has('error'))return oauthFailure('cancelled');
     let stage='exchange';
     try {
-      const exchange=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:oauthRedirect,grant_type:'authorization_code',code_verifier:saved.verifier}),redirect:'error',signal:AbortSignal.timeout(10000)});
+      const exchange=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:oauthRedirect,grant_type:'authorization_code',code_verifier:saved.verifier}).toString(),redirect:'manual',signal:AbortSignal.timeout(10000)});
       if(!exchange.ok){
         let code='';try{code=(await exchange.json()).error;}catch{}
-        return oauthFailure(['invalid_client','invalid_grant','unauthorized_client'].includes(code)?'exchange_'+code:'exchange_failed');
+        return oauthFailure(['invalid_client','invalid_grant','unauthorized_client','invalid_request','unsupported_grant_type','access_denied'].includes(code)?'exchange_'+code:'exchange_http_'+exchange.status);
       }
       const {access_token}=await exchange.json();
       if(typeof access_token!=='string'||!access_token)return oauthFailure('provider_error');
       stage='profile';
-      const profile=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(10000)});
-      if(!profile.ok)return oauthFailure('profile_failed');
+      const profile=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token},redirect:'manual',signal:AbortSignal.timeout(10000)});
+      if(!profile.ok)return oauthFailure('profile_http_'+profile.status);
       const info=await profile.json(),sub=text(info.sub,255),email=text(info.email,254).toLowerCase();
       if(!sub||!email||info.email_verified!==true||!/^\S+@\S+\.\S+$/.test(email))return oauthFailure('unverified');
       stage='account';
@@ -164,7 +164,7 @@ export async function handle(request,env,context){
       const response=await signIn(user,true);
       response.headers.append('Set-Cookie',oauthCookie+'=; Path=/api/v1/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
       return response;
-    }catch{return oauthFailure(stage+'_failed');}
+    }catch(e){return oauthFailure(stage+'_'+(e?.name==='TypeError'?'network':e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':'failed'));}
   }
   if(path==='/auth/register'&&method==='POST'){
     if(googleOnly)return error('Sign in with Google to create an account.',403);
