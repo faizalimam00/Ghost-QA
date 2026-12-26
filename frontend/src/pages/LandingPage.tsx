@@ -156,7 +156,7 @@ export function LandingPage(){
  <div className="gOrbit" aria-hidden>{Array.from({length:9},(_,i)=><i key={i} style={{transform:'rotate('+i*20+'deg) translateX('+i*4+'%)'}}/>)}<img src="/ghost.svg" loading="lazy" alt=""/></div></section>
  <div className="gWrap"><nav aria-label="Footer" className="gFoot">
  <div><GhostLogo/><a href={'mailto:'+email}>{email}</a></div>
- <div><b>Product</b><a href="#product">Scan report</a><a href="#why">About us</a><a href="#privacy">Privacy</a><Link to="/pricing">Pricing</Link></div>
+ <div><b>Product</b><a href="#product">Scan report</a><a href="#why">About us</a><a href="/privacy-policy">Privacy policy</a><Link to="/pricing">Pricing</Link></div>
  <div><b>Tools</b><Link to="/robots">robots.txt generator</Link><Link to="/app/seo">SEO &amp; discovery</Link><Link to="/app/scans">Scan history</Link></div>
  <div><b>Resources</b><Link to="/docs">Documentation</Link><Link to="/api-reference">API reference</Link><a href="#faq">FAQ</a><a href={'mailto:'+email}>Contact us</a></div></nav>
  <div className="gEnd">© 2026 GhostQA <a href="#top" onClick={e=>{e.preventDefault();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}}>Back to top <ArrowUp size={16}/></a></div></div></footer></div>
