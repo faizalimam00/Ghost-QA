@@ -9,7 +9,7 @@ import {NewScanDialog} from '../components/NewScanDialog';
 import type {ScanSummary} from '../types/api';
 import './overview.css';
 type Row=ScanSummary & {quality_reviews:number;reviews:number};
-type Summary={metrics:{total_websites:number;completed_scans:number;checks:number;quality_reviews:number;reviews:number;storage:number;captures:number};recent_scans:Row[]};
+type Summary={metrics:{total_websites:number;completed_scans:number;checks:number;quality_reviews:number;reviews:number;storage:number;captures:number;capture_unlimited?:boolean};recent_scans:Row[]};
 const date=(d:string)=>new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 export function DashboardPage(){
  const {pendingUrl,setPendingUrl,themeMode}=useAppStore();
@@ -25,7 +25,7 @@ export function DashboardPage(){
  <section className="primarymetric"><div>SEO checks passed</div><strong>{pct===null?'—':pct+'%'}</strong><span>{m.checks? (m.checks-m.reviews).toLocaleString()+' of '+m.checks.toLocaleString()+' checks passed':'Run a scan to get your first result'}</span>
  <div className="meter"><i style={{width:(pct||0)+'%'}}/></div></section>
  <section><div><ScanLine size={19}/>Completed audits</div><strong>{m.completed_scans}</strong><Link to="/app/projects">{m.total_websites} {m.total_websites===1?'website':'websites'} <ArrowUpRight size={16}/></Link></section>
- <section><div><Camera size={19}/>Screenshot storage</div><strong>{(m.storage/1000000).toFixed(2)} <small>/ 10 MB</small></strong><span>{m.captures} sets · 4-day retention</span><div className="meter"><i style={{width:m.storage/100000+'%'}}/></div></section>
+ <section><div><Camera size={19}/>Screenshot storage</div><strong>{(m.storage/1000000).toFixed(2)} <small>{m.capture_unlimited?"MB · dev":"/ 10 MB"}</small></strong><span>{m.captures} sets · 4-day retention</span>{!m.capture_unlimited&&<div className="meter"><i style={{width:Math.min(100,m.storage/100000)+'%'}}/></div>}</section>
  </div>
  <div className="breakdown"><section><div className="oheader"><h2>Recent source checks</h2><Link to="/app/seo">Open SEO report <ArrowUpRight size={16}/></Link></div>
  {rows.some(s=>s.checks_completed)?<div className="runs">{rows.filter(s=>s.checks_completed).slice(0,5).map(s=><Link key={s.id} to={'/app/scans/'+s.id} title={s.target_url+' · '+(s.reviews+s.quality_reviews)+' to review'}><b>{new URL(s.target_url).hostname}<time>{new Date(s.created_at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</time></b><div><i style={{width:(1-(s.reviews+s.quality_reviews)/s.checks_completed)*100+'%'}}/></div><span>{s.checks_completed-s.reviews-s.quality_reviews} / {s.checks_completed}</span></Link>)}</div>:<p className="empty">Completed audits will show how many checks passed on each run.</p>}

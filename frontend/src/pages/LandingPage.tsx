@@ -14,7 +14,7 @@ const email='business@superagento.in';
 export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main></div>}
 const chapters=[
  {id:'why',tag:'About GhostQA',title:'One site, two screens.',detail:'We built GhostQA for people who ship their own sites. Deep Scan captures the first screen at desktop and phone widths, then flags layout problems you can inspect.',icon:Smartphone,link:'#product',label:'Explore a real report'},
- {id:'source',tag:'Search readiness',title:'See the source.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to five pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
+ {id:'source',tag:'Search readiness',title:'See the source.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to 20 eligible discovered pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
  {id:'privacy',tag:'Privacy',title:'Keep previews private.',detail:'Only your account can open its previews. GhostQA limits browser requests to the same origin, compresses each image and expires it after four days. Delete previews sooner from the inspector.',icon:ShieldCheck,link:'/docs#visual',label:'Read the capture guide'},
  {id:'handoff',tag:'AI coding workflow',title:'Send a better bug report.',detail:'Copy a repair prompt from the inspector into your coding assistant. It includes the URL, screen sizes and observed failures. You choose what to share.',icon:Terminal,link:'/docs#seo',label:'Explore repair prompts'},
  {id:'automation',tag:'API & automation',title:'Compare releases.',detail:'Start an authorized scan from your deployment workflow. Compare the same URL across releases and review each changed search check alongside saved desktop previews.',icon:Braces,link:'/api-reference',label:'Read the API reference'}
@@ -126,7 +126,7 @@ function Journey(){
  </article></section>)}</div></div>
 }
 const faq=[
- ['How does a scan work?','Enter a public HTTPS URL and confirm you have permission. Quick Scan checks one page. Deep Scan follows up to four additional links in the source HTML and captures the target page automatically.'],
+ ['How does a scan work?','Enter a public HTTPS URL and confirm you have permission. Quick Scan checks one page. Deep Scan recursively follows eligible source links and sitemaps within a 20-page budget and captures the target page automatically.'],
  ['Does it test a real phone?','The inspector resizes the same Chromium page to 390 × 844. It checks responsive layout. Device hardware, other browsers and touch behavior need separate testing.'],
  ['What does the search score mean?','The score is the share of source HTML checks passed across the audited pages. It cannot predict rankings.'],
  ['Why might a screenshot look different?','The browser loads same-origin resources only. External images, fonts or scripts may be missing. Confirm findings in your browser before making changes.'],

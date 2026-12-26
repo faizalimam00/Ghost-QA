@@ -15,11 +15,12 @@ import type { User } from './types/api';
 import {LandingPage, PricingPage} from './pages/LandingPage';
 const LoginPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.LoginPage})));
 const RegisterPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.RegisterPage})));
+const PrivacyPage=lazy(()=>import("./pages/PrivacyPage").then(m=>({default:m.PrivacyPage})));
 const RobotsPage=lazy(()=>import('./pages/RobotsPage').then(m=>({default:m.RobotsPage})));
 function RouteTitle(){
  const {pathname,hash}=useLocation();
  useEffect(()=>{
-  const names:Record<string,string>={'/':'Visual QA & technical SEO','/pricing':'Pricing','/docs':'Scanning guides','/api-reference':'API reference','/robots':'robots.txt generator','/login':'Sign in','/register':'Create account','/app':'Workspace','/app/scans':'Scan history','/app/projects':'Projects','/app/seo':'SEO & discovery'};
+  const names:Record<string,string>={'/':'Visual QA & technical SEO','/pricing':'Pricing','/docs':'Scanning guides','/api-reference':'API reference','/robots':'robots.txt generator','/login':'Sign in','/register':'Create account','/app':'Workspace','/app/scans':'Scan history','/app/projects':'Projects','/app/seo':'SEO & discovery','/app/privacy':'Privacy policy generator'};
   document.title=(names[pathname]||names[pathname.slice(4)]||(pathname.startsWith('/app/scans/')?'Scan report':'Workspace'))+' · GhostQA';
   const isPublic=['/','/pricing','/docs','/robots','/api-reference'].includes(pathname);
   const canonical=document.querySelector<HTMLLinkElement>('link[rel=canonical]')||document.createElement('link');
@@ -145,6 +146,7 @@ export function App() {
                     <Route path="lab" element={htmlAudit?<Navigate to="/app" replace/>:<TestingLabPage />} />
                     <Route path="seo" element={<SeoPage />} />
                     <Route path="robots" element={<RobotsPage />} />
+                    <Route path="privacy" element={<PrivacyPage />} />
                     <Route path="api-reference" element={<ApiReferencePage />} />
                     <Route path="docs" element={<DocsPage />} />
                     <Route path="settings/ai" element={htmlAudit?<Navigate to="/app" replace/>:<AISettingsPage />} />

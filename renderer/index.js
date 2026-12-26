@@ -21,7 +21,8 @@ export default {
    const now=Date.now();
    await db.prepare('DELETE FROM captures WHERE scan=? AND expires<=?').bind(id,now).run();
    const used=await db.prepare('SELECT COALESCE(SUM(length(jpeg)),0) n FROM captures WHERE owner=? AND expires>?').bind(owner,now).first();
-   if(used.n>=10000000)return Response.json({error:'10 MB storage limit reached.'},{status:409});
+   const unlimited=env.GHOSTQA_DEV_UNLIMITED_CAPTURES==='true';
+   if(!unlimited&&used.n>=10000000)return Response.json({error:'10 MB storage limit reached.'},{status:409});
    let browser,stage='launch';
    try{
      browser=await puppeteer.launch(env.BROWSER);
@@ -67,7 +68,18 @@ export default {
          const groups=[
            ['Control size','button,a[href],input:not([type=hidden]),select,[role=button]',(el,r)=>r.width<24||r.height<24,'Review controls below 24 × 24 CSS pixels and their spacing.'],
            ['Text size','p,li,label,h1,h2,h3,button',el=>el.textContent.trim()&&parseFloat(getComputedStyle(el).fontSize)<14,'Review text below 14 CSS pixels.'],
-           ['Image descriptions','img',el=>!el.hasAttribute('alt'),'Add meaningful alt text or empty alt for decorative images.']
+           ['Image descriptions','img',el=>!el.hasAttribute('alt'),'Add meaningful alt text or empty alt for decorative images.'],
+           ['Failed images','img',el=>el.complete&&!!el.currentSrc&&el.naturalWidth===0,'Inspect the image URL, blocked dependencies and network response.'],
+           ['Obscured controls','button:not([disabled]),a[href],input:not([type=hidden]):not([disabled]),[role=button]',(el,r)=>{
+             const x=r.left+r.width/2,y=r.top+r.height/2;
+             if(x<0||y<0||x>=w||y>=h)return false;
+             const hit=document.elementFromPoint(x,y);
+             return !!hit&&!el.contains(hit)&&!hit.contains(el);
+           },'Review overlapping elements or overlays covering controls; confirm intentional modals.'],
+           ['Missing in-page targets','a[href^="#"]',el=>{
+             const href=el.getAttribute('href');if(!href||href==='#')return false;
+             try{const id=decodeURIComponent(href.slice(1));return !document.getElementById(id)&&!Array.from(document.getElementsByName(id)).length}catch{return true}
+           },'Verify fragment navigation points to an existing target or a deliberate client-side action.']
          ];
          for(const [name,selector,test,fix] of groups){
            let total=0,count=0,first;
@@ -97,11 +109,11 @@ export default {
      // A single SQLite statement serializes the quota check with the write.
      const [result]=await db.batch([db.prepare(`INSERT OR IGNORE INTO captures(scan,owner,expires,jpeg)
        SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM scans WHERE id=? AND user_id=?)
-       AND (SELECT COALESCE(SUM(length(jpeg)),0) FROM captures WHERE owner=? AND expires>?) + ? <= 10000000`)
-       .bind(id,owner,expires,jpeg.buffer.slice(jpeg.byteOffset,jpeg.byteOffset+jpeg.byteLength),id,owner,owner,Date.now(),jpeg.byteLength),
+       AND (?=1 OR (SELECT COALESCE(SUM(length(jpeg)),0) FROM captures WHERE owner=? AND expires>?) + ? <= 10000000)`)
+       .bind(id,owner,expires,jpeg.buffer.slice(jpeg.byteOffset,jpeg.byteOffset+jpeg.byteLength),id,owner,unlimited?1:0,owner,Date.now(),jpeg.byteLength),
        db.prepare('INSERT OR IGNORE INTO visual_reports(scan,split,report) SELECT scan,?,? FROM captures WHERE scan=? AND owner=? AND expires=?')
          .bind(desktop.bytes.length,report,id,owner,expires)]);
-     return result.meta.changes?Response.json({expires,bytes:jpeg.byteLength}):Response.json({error:'Capture already exists or 10 MB limit reached.'},{status:409});
+     return result.meta.changes?Response.json({expires,bytes:jpeg.byteLength}):Response.json({error:'Capture already exists or storage quota reached.'},{status:409});
    }catch{return Response.json({error:'Capture failed during '+stage+'. Try again later.'},{status:503});}
    finally{if(browser)await browser.close().catch(()=>{});}
  }

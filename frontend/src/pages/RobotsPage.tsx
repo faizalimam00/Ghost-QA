@@ -1,26 +1,27 @@
 import {Header} from '../components/Header';
 import {useState} from 'react';
-import {Button,Container,Paper,Stack,TextField,Typography,Box} from '@mui/material';
+import {Alert,Button,Checkbox,Container,FormControlLabel,Paper,Stack,TextField,Typography,Box} from '@mui/material';
 import {Link} from 'react-router-dom';
-import {GhostLogo} from '../components/GhostLogo';
+import {buildRobots} from '../utils/robots';
 export function RobotsPage({standalone=false}:{standalone?:boolean}){
- const [paths,setPaths]=useState('/admin/\n/account/');
- const [map,setMap]=useState('');
+ const [paths,setPaths]=useState('');
+ const [allow,setAllow]=useState('');
+ const [maps,setMaps]=useState('');
+ const [confirmed,setConfirmed]=useState(false);
  const [message,setMessage]=useState('');
- const rules=[...new Set(paths.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];
- const bad=rules.some(p=>!/^\/[A-Za-z0-9_./*%$-]+$/.test(p)||/^\/\*+$/.test(p));
- let invalid=false;
- if(map)try{const u=new URL(map);invalid=!['http:','https:'].includes(u.protocol)||!!(u.username||u.password||u.hash)||/\s/.test(map)}catch{invalid=true}
- const file=['User-agent: *',...rules.map(p=>'Disallow: '+p),...(!rules.length?['Allow: /']:[]),...(map?['','Sitemap: '+map]:[])].join('\n')+'\n';
+ const {file,pathError,sitemapError}=buildRobots(paths,allow,maps,confirmed);
+ const blocked=paths.split(/\r?\n/).some(p=>/^\/(?:\*+)?$/.test(p.trim()));
  return <>{standalone&&<Header/>}<Container className={standalone?"publicPanel":""} maxWidth="md" sx={{py:standalone?5:1}}>
  <Stack spacing={3} onChange={()=>setMessage('')}><Typography variant="h4">robots.txt generator</Typography>
- <Typography color="text.secondary">Choose which paths crawlers should skip. Leave the list empty to allow all paths. Anyone can read this file. Protect private pages with authentication.</Typography>
+ <Typography color="text.secondary">Create explicit crawl rules. An empty rule list allows crawling. robots.txt is public, not a security control.</Typography>
  <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'1fr 1fr'},gap:3}}>
- <Stack spacing={3}><TextField label="Excluded paths" multiline minRows={5} value={paths} onChange={e=>setPaths(e.target.value)} error={bad} helperText={bad?'Start each path with / and avoid blocking the whole site.':'One path per line, such as /drafts/'}/>
- <TextField label="Sitemap URL (optional)" value={map} error={invalid} helperText={invalid?'Enter a complete public URL.':'Include only a published sitemap.'} placeholder="https://example.com/sitemap.xml" onChange={e=>setMap(e.target.value)}/></Stack>
- <Paper sx={{p:3,minWidth:0}}><b>robots.txt</b><Box component="pre" sx={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',my:3}}>{bad||invalid?'Resolve the field errors to preview.':file}</Box>
- <Button variant="contained" disabled={bad||invalid} download="robots.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(file)}>Download</Button>
- <Button disabled={bad||invalid} onClick={async()=>{try{await navigator.clipboard.writeText(file);setMessage('Copied.')}catch{setMessage('Clipboard unavailable. Download the file instead.')}}}>Copy</Button><div role="status">{message}</div></Paper></Box>
- <Typography>Publish at /robots.txt in your site root, then run a scan to check the response and content type.</Typography>
- <Button component={Link} to="/app/seo">Open SEO & discovery</Button></Stack></Container></>
+ <Stack spacing={2}><TextField label="Disallowed paths" multiline minRows={4} value={paths} onChange={e=>{setPaths(e.target.value);setConfirmed(false)}} error={!!pathError} helperText={pathError||'One path per line, e.g. /drafts/ or /search?*'}/>
+ <TextField label="Allowed exceptions" multiline minRows={2} value={allow} onChange={e=>setAllow(e.target.value)} helperText="One path per line. Longer matching paths can override broader rules."/>
+ {blocked&&<Alert severity="warning"><FormControlLabel control={<Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label="I intend to block crawling of the site."/></Alert>}
+ <TextField label="Sitemap URLs (optional)" multiline minRows={2} value={maps} error={!!sitemapError} helperText={sitemapError||'One published sitemap URL per line.'} placeholder="https://example.com/sitemap.xml" onChange={e=>setMaps(e.target.value)}/></Stack>
+ <Paper sx={{p:3,minWidth:0}}><b>robots.txt</b><Box component="pre" sx={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',my:3}}>{file||'Resolve the field errors to preview.'}</Box>
+ <Button variant="contained" disabled={!file} download="robots.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(file)}>Download</Button>
+ <Button disabled={!file} onClick={async()=>{try{await navigator.clipboard.writeText(file);setMessage('Copied.')}catch{setMessage('Clipboard unavailable. Download the file instead.')}}}>Copy</Button><div role="status">{message}</div></Paper></Box>
+ <Typography>Publish at /robots.txt in your site root, then run an audit to verify availability.</Typography>
+ <Button component={Link} to={standalone?'/docs':'/app/seo'}>{standalone?'Read scanning guides':'Open SEO & discovery'}</Button></Stack></Container></>
 }

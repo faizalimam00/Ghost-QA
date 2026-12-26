@@ -52,7 +52,7 @@ export function NewScanDialog({
   const [mode, setMode] = useState<'quick' | 'deep' | 'journey'>(initialMode);
   const [journeyPrompt, setJourneyPrompt] = useState('');
   const [selectedDevices, setSelectedDevices] = useState<string[]>(PRESET_DEVICES.map((d) => d.name));
-  const [maxPages, setMaxPages] = useState(5);
+  const [maxPages, setMaxPages] = useState(htmlAudit?20:5);
   const [crawlDepth, setCrawlDepth] = useState(2);
   const [excludedPaths, setExcludedPaths] = useState('');
   const [enableAi, setEnableAi] = useState(true);
@@ -162,7 +162,7 @@ export function NewScanDialog({
               />
             )}
 
-            {htmlAudit && <Typography variant="body2" color="text.secondary">{mode==="deep"?"Checks up to five pages and automatically captures desktop and mobile previews of the target URL. Private previews expire after four days.":"Checks one page of source HTML. Screenshots are optional."}</Typography>}
+            {htmlAudit && <Typography variant="body2" color="text.secondary">{mode==="deep"?"Recursively checks up to 20 eligible URLs and automatically captures desktop and mobile previews of the target URL. Private previews expire after four days.":"Checks one page of source HTML. Screenshots are optional."}</Typography>}
             {mode === 'deep' && (
               <Grid container spacing={1.5}>
                 <Grid item xs={6}>
@@ -171,16 +171,16 @@ export function NewScanDialog({
                     type="number"
                     label="Max pages"
                     value={maxPages}
-                    inputProps={{ min: 1, max: htmlAudit ? 5 : 25 }}
+                    inputProps={{ min: 1, max: htmlAudit ? 20 : 25 }}
                     onChange={(e) => setMaxPages(Number(e.target.value) || 5)}
                   />
                 </Grid>
                 <Grid item xs={6}>
                   <TextField
                     fullWidth
-                    type="number"
+                    type={htmlAudit?"text":"number"}
                     label="Crawl depth" disabled={htmlAudit}
-                    value={htmlAudit?1:crawlDepth}
+                    value={htmlAudit?'Auto':crawlDepth}
                     inputProps={{ min: 0, max: 4 }}
                     onChange={(e) => setCrawlDepth(Number(e.target.value) || 2)}
                   />

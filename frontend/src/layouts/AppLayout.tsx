@@ -58,6 +58,7 @@ export function AppLayout() {
     { label: 'Projects', path: '/app/projects', icon: <FolderKanban size={17} strokeWidth={1.6} /> },
     { label: 'Scans', path: '/app/scans', icon: <Activity size={17} strokeWidth={1.6} /> },
     { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
+    { label: 'Privacy policy generator', path: '/app/privacy', icon: <BookOpen size={17} /> },
     { label: 'robots.txt generator', path: '/app/robots', icon: <Code2 size={17} /> },
     { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
     { label: 'AI Providers', path: '/app/settings/ai', icon: <Bot size={17} strokeWidth={1.6} /> },

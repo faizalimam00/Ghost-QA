@@ -1,4 +1,5 @@
 import {auditSite,normalizeTarget} from './audit.js';
+import {releaseGate} from './releaseGate.js';
 const schema=[
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL)',
@@ -114,8 +115,10 @@ export async function handle(request,env,context){
   const saveProject=async p=>run('INSERT INTO projects(id,user_id,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',p.id,owner,JSON.stringify(p));
   const saveScan=async s=>run('INSERT INTO scans(id,user_id,project_id,created_at,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',s.id,owner,s.project_id,s.created_at,JSON.stringify(s));
   async function render(id){
-      await limit('capture:'+owner,8,86400000);
-      await limit('capture-global',28,86400000);
+      if(env.GHOSTQA_DEV_UNLIMITED_CAPTURES!=='true'){
+        await limit('capture:'+owner,8,86400000);
+        await limit('capture-global',28,86400000);
+      }
       return await env.RENDERER.fetch('https://renderer.internal/capture',{method:'POST',body:JSON.stringify({id,owner})});
   }
   async function createScan(b,baseline=null){
@@ -127,14 +130,14 @@ export async function handle(request,env,context){
     if(b.project_id&&!project)fail('Project not found.',404);
     if(project&&new URL(project.base_url).origin!==site.origin)fail('Target must match the project origin.');
     if(!project){const candidates=(await rows('SELECT data FROM projects WHERE user_id=? LIMIT 100',owner)).map(parse);project=candidates.find(p=>p.base_url===site.origin);if(!project){project=projectData({},site);await saveProject(project);}}
-    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['SEO uses source HTML. Browser previews load same-origin GET resources only. External fonts, images and scripts may be missing.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
+    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html',max_pages:mode==='deep'?Math.max(1,Math.min(20,Math.floor(Number(b.max_pages)||20))):1},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['SEO uses source HTML. Browser previews load same-origin GET resources only. External fonts, images and scripts may be missing.','Deep scan follows eligible same-origin links recursively and samples sitemaps, up to 20 attempted pages or the time budget. Query URLs and sensitive routes are excluded. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
     await saveScan(scan);
     const job=async()=>{
       try{
-        const max=mode==='deep'?Math.max(1,Math.min(5,Number(b.max_pages)||5)):1;
+        const max=mode==='deep'?Math.max(1,Math.min(20,Math.floor(Number(b.max_pages)||20))):1;
         const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
         const audit=await auditSite(site.href,max,excluded);
-        scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
+        scan.config.pages_attempted=audit.attempted;scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
         const quality=audit.pages.flatMap(p=>p.dom_summary.quality);
         scan.checks_completed+=quality.filter(c=>c.status!=='unchecked').length;
         scan.summary.quality={reviews:quality.filter(c=>c.status==='review').length,unchecked:quality.filter(c=>c.status==='unchecked').length};
@@ -171,6 +174,7 @@ export async function handle(request,env,context){
       FROM scans s LEFT JOIN json_each(s.data,'$.pages') p
       LEFT JOIN json_each(p.value,'$.dom_summary.seo.checks') c
       WHERE s.user_id=? GROUP BY s.id`,owner);
+    metrics.capture_unlimited=env.GHOSTQA_DEV_UNLIMITED_CAPTURES==='true';
     metrics.checks=results.reduce((n,r)=>n+r.checks,0);
     metrics.reviews=results.reduce((n,r)=>n+r.reviews,0);
     metrics.quality_reviews=results.reduce((n,r)=>n+r.quality_reviews,0);
@@ -219,12 +223,18 @@ export async function handle(request,env,context){
       const usage=await first('SELECT COALESCE(SUM(length(jpeg)),0) bytes FROM captures WHERE owner=? AND expires>?',owner,Date.now());
       if(shot?.report)shot.report=JSON.parse(shot.report);
       if(s.config?.renderState==='pending'&&(shot||Date.now()-Date.parse(s.completed_at)>40000))s.config.renderState=shot?'ready':'Capture timed out. Retry capture.';
-      s.config={...s.config,renderer:!!env.RENDERER,storage:usage.bytes,capture:shot||null};
+      s.config={...s.config,renderer:!!env.RENDERER,storage:usage.bytes,capture_unlimited:env.GHOSTQA_DEV_UNLIMITED_CAPTURES==='true',capture:shot||null};
       return json({scan:s});
     }
     if(!sub&&method==='DELETE'){await run('DELETE FROM scans WHERE id=? AND user_id=?',id,owner);return json({ok:true});}
     if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
-    if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id},s);
+    if(sub==='release-gate'&&method==='GET'){
+      const baseline=await ownedScan(u.searchParams.get('baseline')||s.baseline_scan_id||'');
+      if(!baseline||baseline.id===s.id||baseline.project_id!==s.project_id||baseline.target_url!==s.target_url||baseline.created_at>=s.created_at)return error('Choose an earlier scan of the same target in this project.',400);
+      const gate=releaseGate(s,baseline);
+      return json(gate);
+    }
+    if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id,max_pages:s.config?.max_pages},s);
     if(sub==='stream'&&method==='GET')return new Response(s.events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+(s.status==='running'?': polling\n\n':'event: done\ndata: {}\n\n'),{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}});
     if(sub==='export/json'&&method==='GET'){
       const row=await first('SELECT report FROM visual_reports JOIN captures USING(scan) WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
