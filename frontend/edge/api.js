@@ -10,6 +10,10 @@ const schema=[
  'CREATE INDEX IF NOT EXISTS api_tokens_owner ON api_tokens(owner)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,created_at TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS google_identities(sub TEXT PRIMARY KEY,user_id TEXT UNIQUE NOT NULL REFERENCES users(id),verified_email TEXT NOT NULL,last_login TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS google_sessions(token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE)',
+ 'CREATE TABLE IF NOT EXISTS oauth_states(state TEXT PRIMARY KEY,verifier TEXT NOT NULL,expires INTEGER NOT NULL,link_user TEXT)',
+ 'CREATE INDEX IF NOT EXISTS oauth_state_expiry ON oauth_states(expires)',
  'CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires)',
  'CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,data TEXT NOT NULL)',
  'CREATE INDEX IF NOT EXISTS projects_owner ON projects(user_id)',
@@ -35,7 +39,7 @@ function constantEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||a.lengt
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store',...headers}});
 const error=(message,status=400)=>json({error:message},status);
 const cookie=(req,key)=>req.headers.get('Cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';
-const publicUser=u=>({id:u.id,email:u.email,name:u.name,role:'user',created_at:u.created_at});
+const publicUser=u=>({id:u.id,email:u.email,name:u.name,role:u.superadmin?'superadmin':'user',auth_provider:u.google_session?'google':'password',created_at:u.created_at});
 const scanSummary=s=>{const {devices,config,score_breakdown,summary,performance_summary,limitations,journey_plan,journey_results,pages,screenshots,issues,events,...rest}=s;return rest;};
 const parse=row=>row?JSON.parse(row.data):null;
 const defaults=[{name:'Desktop',width:1440,height:900,is_mobile:false},{name:'Mobile',width:390,height:844,is_mobile:true}];
@@ -64,15 +68,22 @@ export async function handle(request,env,context){
  try{
   if(!u.pathname.startsWith('/api/v1/'))return error('Endpoint not found',404);
   await initialize(db);
-  const capabilities={http_audit:true,browser_rendering:!!env.RENDERER,authenticated_scans:false,ai_providers:false,qa_lab:true,qa_journeys:!!env.RENDERER};
+  const googleReady=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.GOOGLE_OAUTH_ORIGIN);
+  // Google-only can deliberately fail closed, even if credentials are misconfigured.
+  const googleOnly=env.GHOSTQA_GOOGLE_ONLY==='true';
+  const adminEmails=new Set(String(env.GHOSTQA_SUPERADMIN_EMAILS||'').split(',').map(email=>email.trim().toLowerCase()).filter(Boolean));
+  const capabilities={google_oauth:googleReady&&u.origin===env.GOOGLE_OAUTH_ORIGIN,google_only:googleOnly,http_audit:true,browser_rendering:!!env.RENDERER,authenticated_scans:false,ai_providers:false,qa_lab:true,qa_journeys:!!env.RENDERER};
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const authorization=request.headers.get('Authorization')||'';
   const bearer=authorization.startsWith('Bearer ')?authorization.slice(7):'';
   const token=bearer||cookie(request,'ghostqa_session');
   const tokenHash=/^[0-9a-f]{64}$/.test(token)?await hash(token):'';
   const apiDigest=/^gqa_[a-f0-9]{64}$/.test(bearer)?await hash(bearer):'';
-  const apiToken=apiDigest?await first('SELECT t.id token_id,u.* FROM api_tokens t JOIN users u ON u.id=t.owner WHERE t.digest=? AND t.expires>?',apiDigest,Date.now()):null;
-  const session=tokenHash?await first('SELECT s.csrf,u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?',tokenHash,Date.now()):null;
+  let apiToken=apiDigest?await first('SELECT t.id token_id,u.* FROM api_tokens t JOIN users u ON u.id=t.owner WHERE t.digest=? AND t.expires>?',apiDigest,Date.now()):null;
+  if(googleOnly&&apiToken&&!await first('SELECT sub FROM google_identities WHERE user_id=?',apiToken.id))apiToken=null;
+  let session=tokenHash?await first('SELECT s.csrf,u.*,g.token AS google_session,i.verified_email FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN google_sessions g ON g.token=s.token LEFT JOIN google_identities i ON i.user_id=u.id WHERE s.token=? AND s.expires>?',tokenHash,Date.now()):null;
+  if(googleOnly&&!session?.google_session)session=null;
+  if(session)session.superadmin=!!session.google_session&&adminEmails.has(session.verified_email);
   const mutation=!['GET','HEAD','OPTIONS'].includes(method);
   if(mutation&&!bearer&&(request.headers.has('Origin')||token)&&request.headers.get('Origin')!==u.origin)return error('Same-origin request required.',403);
   if(mutation&&session&&!bearer&&!constantEqual(request.headers.get('X-CSRF-Token')||'',session.csrf))return error('CSRF verification failed.',403);
@@ -83,18 +94,73 @@ export async function handle(request,env,context){
     // Expired data is removed in bounded batches.
     await run('DELETE FROM limits WHERE id IN (SELECT id FROM limits WHERE expires<? LIMIT 50)',time);
   }
-  async function signIn(user){
+  async function signIn(user,google=false){
     const key=rand(),csrf=rand(),expiry=Date.now()+7*86400000;
-    await run('INSERT INTO sessions(token,user_id,csrf,expires) VALUES(?,?,?,?)',await hash(key),user.id,csrf,expiry);
+    const digest=await hash(key);
+    if(google)await db.batch([q('INSERT INTO sessions(token,user_id,csrf,expires) VALUES(?,?,?,?)',digest,user.id,csrf,expiry),q('INSERT INTO google_sessions(token) VALUES(?)',digest)]);
+    else await run('INSERT INTO sessions(token,user_id,csrf,expires) VALUES(?,?,?,?)',digest,user.id,csrf,expiry);
     await run('DELETE FROM sessions WHERE token IN (SELECT token FROM sessions WHERE expires<? LIMIT 50)',Date.now());
-    const response=json({authenticated:true,user:publicUser(user),access_token:key});
+    const response=google?new Response(null,{status:303,headers:{Location:'/app','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}}):json({authenticated:true,user:publicUser(user),access_token:key});
     response.headers.append('Set-Cookie','ghostqa_session='+key+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800');
     response.headers.append('Set-Cookie','ghostqa_csrf_token='+csrf+'; Path=/; Secure; SameSite=Strict; Max-Age=604800');
     return response;
   }
   if(path==='/health'&&method==='GET')return json({status:'ok',runtime:'cloudflare-workers',capabilities});
   if(path==='/auth/session'&&method==='GET')return json({authenticated:!!session,user:session?publicUser(session):null,capabilities});
+  const oauthCookie='ghostqa_oauth_state';
+  const oauthRedirect=env.GOOGLE_OAUTH_ORIGIN+'/api/v1/auth/google/callback';
+  const oauthFailure=reason=>new Response(null,{status:303,headers:{Location:'/login?oauth='+reason,'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':oauthCookie+'=; Path=/api/v1/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0'}});
+  if(path==='/auth/google/start'&&method==='GET'){
+    if(!capabilities.google_oauth)return error('Google sign-in is not configured for this origin.',503);
+    await limit('oauth-start:'+await hash(ip),30,600000);
+    const link=u.searchParams.get('link')==='1';
+    if(link&&(!session||bearer||session.google_session||googleOnly))return error('Sign in to your existing password account first.',403);
+    const state=rand(),verifier=rand()+rand().slice(0,32);
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+    await run('DELETE FROM oauth_states WHERE state IN (SELECT state FROM oauth_states WHERE expires<? LIMIT 100)',Date.now());
+    await run('INSERT INTO oauth_states VALUES(?,?,?,?)',await hash(state),verifier,Date.now()+600000,link?session.id:null);
+    const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:oauthRedirect,response_type:'code',scope:'openid email profile',state,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'});
+    return new Response(null,{status:302,headers:{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+params,'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':oauthCookie+'='+state+'; Path=/api/v1/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600'}});
+  }
+  if(path==='/auth/google/callback'&&method==='GET'){
+    if(!capabilities.google_oauth)return error('Google sign-in is not configured for this origin.',503);
+    await limit('oauth-callback:'+await hash(ip),30,600000);
+    const state=u.searchParams.get('state')||'',code=u.searchParams.get('code')||'';
+    if(!/^[a-f0-9]{64}$/.test(state)||!constantEqual(state,cookie(request,oauthCookie)))return oauthFailure('invalid_state');
+    const saved=await first('DELETE FROM oauth_states WHERE state=? AND expires>? RETURNING verifier,link_user',await hash(state),Date.now());
+    if(!saved||!code||code.length>4096||u.searchParams.has('error'))return oauthFailure('cancelled');
+    try {
+      const exchange=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:oauthRedirect,grant_type:'authorization_code',code_verifier:saved.verifier}),redirect:'error',signal:AbortSignal.timeout(10000)});
+      if(!exchange.ok)return oauthFailure('provider_error');
+      const {access_token}=await exchange.json();
+      if(typeof access_token!=='string'||!access_token)return oauthFailure('provider_error');
+      const profile=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(10000)});
+      if(!profile.ok)return oauthFailure('provider_error');
+      const info=await profile.json(),sub=text(info.sub,255),email=text(info.email,254).toLowerCase();
+      if(!sub||!email||info.email_verified!==true||!/^\S+@\S+\.\S+$/.test(email))return oauthFailure('unverified');
+      let user=await first('SELECT u.* FROM google_identities g JOIN users u ON u.id=g.user_id WHERE g.sub=?',sub);
+      if(saved.link_user){
+        // Start was bound to a valid legacy session, and Google proves mailbox ownership.
+        const legacy=await first('SELECT * FROM users WHERE id=? AND email=?',saved.link_user,email);
+        if(!legacy||user||await first('SELECT sub FROM google_identities WHERE user_id=?',saved.link_user))return oauthFailure('legacy_account');
+        await db.batch([q('INSERT INTO google_identities(sub,user_id,verified_email,last_login) VALUES(?,?,?,?)',sub,legacy.id,email,now()),q('UPDATE users SET salt=?,password=? WHERE id=?',rand(),'google-only:'+rand(),legacy.id),q('DELETE FROM sessions WHERE user_id=?',legacy.id),q('DELETE FROM api_tokens WHERE owner=?',legacy.id)]);
+        user=legacy;
+      }else if(!user){
+        // Existing password accounts were never email-verified. Do not silently link them.
+        if(await first('SELECT id FROM users WHERE email=?',email))return oauthFailure('legacy_account');
+        user={id:uuid(),email,name:text(info.name,100)||email,created_at:now()};
+        await db.batch([q('INSERT INTO users(id,email,name,salt,password,created_at) VALUES(?,?,?,?,?,?)',user.id,user.email,user.name,rand(),'google-only:'+rand(),user.created_at),q('INSERT INTO google_identities(sub,user_id,verified_email,last_login) VALUES(?,?,?,?)',sub,user.id,email,now())]);
+      }else{
+        await db.batch([q('UPDATE users SET email=?,name=? WHERE id=?',email,text(info.name,100)||user.name,user.id),q('UPDATE google_identities SET verified_email=?,last_login=? WHERE sub=?',email,now(),sub)]);
+      }
+      const response=await signIn(user,true);
+      response.headers.append('Set-Cookie',oauthCookie+'=; Path=/api/v1/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+      return response;
+    }catch{return oauthFailure('provider_error');}
+  }
   if(path==='/auth/register'&&method==='POST'){
+    if(googleOnly)return error('Sign in with Google to create an account.',403);
     await limit('register:'+await hash(ip),5,3600000);
     const b=await body(request),email=text(b.email,254).toLowerCase(),name=text(b.name,100),pw=b.password;
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||typeof pw!=='string'||pw.length<12||pw.length>128)fail('Provide a valid email, name and password of 12–128 characters.');
@@ -103,6 +169,7 @@ export async function handle(request,env,context){
     return signIn(user);
   }
   if(path==='/auth/login'&&method==='POST'){
+    if(googleOnly)return error('Sign in with Google.',403);
     const b=await body(request),email=text(b.email,254).toLowerCase(),pw=b.password;
     await limit('loginip:'+await hash(ip),15,900000);await limit('loginemail:'+await hash(email),8,900000);
     if(typeof pw!=='string'||pw.length>128)fail('Invalid credentials.',401);
@@ -117,6 +184,25 @@ export async function handle(request,env,context){
     if(!((method==='GET'&&(/^\/scans(?:\/[^/]+(?:\/(?:comparison-history|release-gate|export\/json|export\/html))?)?$/.test(path)||/^\/projects(?:\/[^/]+)?$/.test(path)))||(method==='POST'&&path==='/scans')))return error('API token scope permits scan creation and reading scans/projects only.',403);
     await limit('api-token:'+apiToken.token_id,60,60000);
     await limit('api-owner:'+owner,120,60000);
+  }
+  if(path.startsWith('/admin/')){
+    if(!session?.superadmin||bearer)return error('Superadmin Google session required.',403);
+    await limit('admin:'+owner,60,60000);
+    if(method!=='GET')return error('Admin endpoint is read-only.',405);
+    if(path==='/admin/overview'){
+      const since=new Date(Date.now()-7*86400000).toISOString();
+      const metrics=await first(`SELECT (SELECT COUNT(*) FROM users) total_users,(SELECT COUNT(*) FROM users WHERE created_at>=?) new_users,(SELECT COUNT(*) FROM google_identities) google_users,(SELECT COUNT(DISTINCT user_id) FROM sessions WHERE expires>?) active_sessions,(SELECT COUNT(*) FROM projects) projects,(SELECT COUNT(*) FROM scans) scans,(SELECT COUNT(*) FROM scans WHERE created_at>=?) scans_week,(SELECT COUNT(*) FROM api_tokens WHERE expires>?) active_tokens,(SELECT COUNT(*) FROM captures WHERE expires>?) captures`,since,Date.now(),since,Date.now(),Date.now());
+      return json({metrics,billing:{connected:false},email_delivery:{connected:false}});
+    }
+    if(path==='/admin/users'){
+      const offset=Math.min(1000000,Math.max(0,Number.parseInt(u.searchParams.get('offset')||'0',10)||0)),search=text(u.searchParams.get('search'),200).toLowerCase();
+      const match='%'+search.replace(/[\\%_]/g,'\\$&')+'%';
+      const where="WHERE (lower(u.email) LIKE ? ESCAPE '\\' OR lower(u.name) LIKE ? ESCAPE '\\')";
+      const users=await rows('SELECT u.id,u.email,u.name,u.created_at,g.last_login,g.verified_email,(SELECT COUNT(*) FROM projects p WHERE p.user_id=u.id) projects,(SELECT COUNT(*) FROM scans s WHERE s.user_id=u.id) scans FROM users u LEFT JOIN google_identities g ON g.user_id=u.id '+where+' ORDER BY u.created_at DESC,u.id LIMIT 25 OFFSET ?',match,match,offset);
+      const total=(await first('SELECT COUNT(*) total FROM users u '+where,match,match)).total;
+      return json({users:users.map(({verified_email,...user})=>({...user,provider:verified_email?'google':'legacy',role:verified_email&&adminEmails.has(verified_email)?'superadmin':'user'})),total,offset,limit:25});
+    }
+    return error('Admin endpoint not found.',404);
   }
   if(path==='/api-tokens'&&method==='GET')return json({tokens:await rows('SELECT id,label,created,expires FROM api_tokens WHERE owner=? AND expires>? ORDER BY created DESC',owner,Date.now())});
   if(path==='/api-tokens'&&method==='POST'){
@@ -139,6 +225,7 @@ export async function handle(request,env,context){
   }
 
   if(path==='/auth/logout'&&method==='POST'){
+    await run('DELETE FROM google_sessions WHERE token=?',tokenHash);
     await run('DELETE FROM sessions WHERE token=?',tokenHash);
     const r=json({ok:true});for(const k of ['ghostqa_session','ghostqa_csrf_token'])r.headers.append('Set-Cookie',k+'=; Path=/; Secure; SameSite=Strict; Max-Age=0');return r;
   }

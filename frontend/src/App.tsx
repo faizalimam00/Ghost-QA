@@ -13,6 +13,7 @@ import { createGhostTheme } from './theme/theme';
 import type { User } from './types/api';
 
 import {LandingPage, PricingPage} from './pages/LandingPage';
+const AdminPage=lazy(()=>import('./pages/AdminPage').then(m=>({default:m.AdminPage})));
 const LoginPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.LoginPage})));
 const RegisterPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.RegisterPage})));
 const PrivacyPage=lazy(()=>import("./pages/PrivacyPage").then(m=>({default:m.PrivacyPage})));
@@ -103,16 +104,16 @@ function RouteFallback() {
 }
 
 export function App() {
-  const { themeMode, setUser, setAuthChecked, htmlAudit, setHtmlAudit } = useAppStore();
+  const { themeMode, setUser, setAuthChecked, htmlAudit, setHtmlAudit, setGoogleAuth } = useAppStore();
   const theme = useMemo(() => createGhostTheme(themeMode), [themeMode]);
   const [apiUnavailable, setApiUnavailable] = useState(false);
 
   useEffect(() => {
-    apiRequest<{ authenticated: boolean; user: User | null; capabilities?: { http_audit?: boolean; browser_rendering?: boolean } }>('/api/v1/auth/session')
-      .then((res) => { setApiUnavailable(false); setHtmlAudit(!!res.capabilities?.http_audit); setUser(res.user); })
+    apiRequest<{ authenticated: boolean; user: User | null; capabilities?: { http_audit?: boolean; browser_rendering?: boolean; google_oauth?: boolean; google_only?: boolean } }>('/api/v1/auth/session')
+      .then((res) => { setApiUnavailable(false); setHtmlAudit(!!res.capabilities?.http_audit); setGoogleAuth(!!res.capabilities?.google_oauth,!!res.capabilities?.google_only); setUser(res.user); })
       .catch(() => { setApiUnavailable(true); setUser(null); })
       .finally(() => setAuthChecked(true));
-  }, [setUser, setAuthChecked, setHtmlAudit]);
+  }, [setUser, setAuthChecked, setHtmlAudit, setGoogleAuth]);
 
   return (
     <AppErrorBoundary>
@@ -140,6 +141,7 @@ export function App() {
                     }
                   >
                     <Route index element={<DashboardPage />} />
+                    <Route path="admin" element={<AdminPage />} />
                     <Route path="projects" element={<ProjectsPage />} />
                     <Route path="projects/:projectId" element={<ProjectDetailPage />} />
                     <Route path="scans" element={<ScansListPage />} />
