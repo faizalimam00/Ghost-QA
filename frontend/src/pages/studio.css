@@ -2,7 +2,7 @@
 .studio{background:#faf8f4;overflow:clip}
 .studio :is(h1,h2,h3,p){margin:0}
 .studio h1,.studio h2,.studio h3{font-weight:550;letter-spacing:-.055em;line-height:1.06;text-wrap:balance}
-.studio h1{font-size:clamp(48px,6.7vw,108px);letter-spacing:-.075em}
+.studio h1{font-size:clamp(48px,5.3vw,83px);letter-spacing:-.075em}
 .studio h2{font-size:clamp(36px,5vw,73px)}
 .studio h3{font-size:clamp(24px,2.6vw,37px)}
 .studio em{font-style:normal;color:#cf4827}
@@ -46,12 +46,12 @@
 .gAboutBadge{position:absolute;top:12%;left:7%;background:#fff;border:1px solid #efded1;border-radius:14px;padding:11px 13px;display:flex;align-items:center;gap:8px;font-size:13px;box-shadow:0 8px 20px #47241912}.gAboutBadge svg{width:19px;color:#bf4324}.gAboutBadge.second{top:auto;left:5%;bottom:12%}.gAboutBadge.third{top:48%;left:auto;right:5%}
 .gSectionHeading{display:grid;grid-template-columns:1.45fr .75fr;align-items:end;gap:6%;margin-bottom:45px}.gSectionHeading p{margin:0 0 5px}
 .gFeatureSection{padding:5px 0 85px}
-.gFeatureGrid{display:grid;grid-template-columns:1.08fr .92fr;gap:6%;align-items:start}
-.gFeatureList{border-top:1px solid var(--line);display:grid}
-.gFeatureList button{display:grid;width:100%;grid-template-columns:32px 1fr 20px;gap:16px;text-align:left;align-items:center;min-height:94px;padding:18px 14px 18px 0;border-bottom:1px solid var(--line);color:#70665d;transition:color .22s,background .22s,padding .22s}
-.gFeatureList button span{font-size:clamp(22px,2.8vw,41px);font-weight:550;letter-spacing:-.05em;line-height:1.16}
-.gFeatureList button.selected{color:#ae361c;background:linear-gradient(90deg,#fae4d7,transparent);padding-left:17px;border-bottom-color:#e6ab8d}.gFeatureList button.selected svg:last-child{transform:translate(2px,-2px)}
-.gFeaturePanel{min-height:550px;background:#fffdfa;border:1px solid #e9ddd4;border-radius:26px;padding:27px;box-shadow:0 16px 40px #78381909}
+.gFeatureGrid{display:grid;grid-template-columns:1.08fr .92fr;grid-template-rows:repeat(5,minmax(94px,auto));gap:0 6%;align-items:stretch}
+.gFeatureGrid>button:first-child{border-top:1px solid var(--line)}
+.gFeatureGrid>button{grid-column:1;display:grid;width:100%;grid-template-columns:32px 1fr 20px;gap:16px;text-align:left;align-items:center;min-height:94px;padding:18px 14px 18px 0;border-bottom:1px solid var(--line);color:#70665d;transition:color .22s,background .22s,padding .22s}
+.gFeatureGrid>button span{font-size:clamp(22px,2.8vw,41px);font-weight:550;letter-spacing:-.05em;line-height:1.16}
+.gFeatureGrid>button.selected{color:#ae361c;background:linear-gradient(90deg,#fae4d7,transparent);padding-left:17px;border-bottom-color:#e6ab8d}.gFeatureGrid>button.selected svg:last-child{transform:translate(2px,-2px)}
+.gFeaturePanel{grid-column:2;grid-row:1/span 5;min-height:550px;background:#fffdfa;border:1px solid #e9ddd4;border-radius:26px;padding:27px;box-shadow:0 16px 40px #78381909}
 .gPanelContent{animation:gPanelIn .28s ease-out}
 @keyframes gPanelIn{from{opacity:.65;transform:translateY(6px)}}
 .gFeatureArt{position:relative;height:140px;border-radius:18px;background:radial-gradient(ellipse at center,#ffb88e,#f9e6d7 70%);display:grid;place-items:center;color:#b44226;overflow:hidden;isolation:isolate;margin-bottom:25px}
@@ -77,14 +77,14 @@
  .gNav nav{display:grid;gap:0;position:absolute;top:calc(100% + 8px);left:0;width:100%;max-height:calc(100dvh - 95px - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain;padding:9px 16px;border:1px solid #e8ddd2;border-radius:22px;background:#fffdf9;box-shadow:0 15px 40px #39221520;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-7px);transition:opacity .18s,transform .18s,visibility .18s}
  .gNav nav.expanded{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}.gNav nav a{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:10px 8px;border-bottom:1px solid #eee4dc}.gNav nav a:last-child{border:0}.gMobileArrow{display:block;color:#aa7158}
  .gSteps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.gSteps:before{display:none}.gFoot{grid-template-columns:repeat(2,minmax(0,1fr))}.gFoot div:first-child{grid-column:1/-1}
- .gHero{min-height:0;padding-top:135px;gap:4%}.gHero h1{font-size:clamp(44px,7vw,75px)}.gFloatChip{padding:9px 11px;font-size:12px}
+ .gHero{min-height:0;padding-top:135px;gap:4%}.gHero h1{font-size:clamp(44px,5.8vw,70px)}.gFloatChip{padding:9px 11px;font-size:12px}
 }
 @media(max-width:760px){
  .gWrap{width:88%}.gNav{inset:max(8px,env(safe-area-inset-top)) 0 auto;width:95%;gap:5px;padding:5px 6px 5px 12px}.gNav .gBtn{font-size:13px;padding:10px 13px;gap:4px;min-height:44px}.gNav .hamb{width:44px;height:44px}.gNav>a:first-child{min-height:44px}
  .gHero{grid-template-columns:minmax(0,1fr);padding-top:112px;padding-bottom:22px;gap:22px}.gHero h1{font-size:clamp(44px,10.6vw,69px)}.gHero p{margin-top:17px}.gHeroVisual{width:min(100%,470px);margin:auto}.gAuditForm{gap:6px;padding-left:13px;margin-top:23px}.gAuditForm>svg{display:none}.gAuditForm .gBtn{font-size:13px;padding:10px 12px;min-height:44px}
  .gFloatChip{padding:8px 10px;font-size:12px;border-radius:12px;gap:5px}.gFloatChip svg{width:16px;height:16px}.gChipOne{left:1%}.gChipThree{left:0}
  .gConnector{height:57px}.gConnector:before{border-radius:0 24px 0 0}.gAbout,.gSectionHeading,.gFeatureGrid,.gFaq{grid-template-columns:minmax(0,1fr);gap:27px}.gAbout{padding:12px 0 55px}.gAboutArt{min-height:0;aspect-ratio:1.3;order:2}.gAboutOrb svg{width:52px;height:56px}.gAboutBadge{font-size:11px;padding:8px;gap:5px}
- .gFeatureSection{padding-bottom:45px}.gSectionHeading{margin-bottom:26px;gap:15px}.gSectionHeading p{margin:0}.gFeatureList button{min-height:63px;padding:14px 8px 14px 0;gap:10px;grid-template-columns:25px 1fr 18px}.gFeatureList button span{font-size:clamp(23px,6vw,33px)}.gFeaturePanel{min-height:0;padding:19px}.gFeatureArt{height:115px}.gFeaturePanel h3{font-size:29px}
+ .gFeatureSection{padding-bottom:45px}.gSectionHeading{margin-bottom:26px;gap:15px}.gSectionHeading p{margin:0}.gFeatureGrid>button{min-height:63px;padding:14px 8px 14px 0;gap:10px;grid-template-columns:25px 1fr 18px}.gFeatureGrid>button span{font-size:clamp(23px,6vw,33px)}.gFeatureGrid{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line)}.gFeaturePanel{min-height:0;padding:19px;margin:12px 0 18px}.gFeatureArt{height:115px}.gFeaturePanel h3{font-size:29px}
  .gSystem{padding:55px 0}.gSystemMap{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:10px;min-height:0}.gSystemMap:before{inset:20% 8% 5%;border-radius:30px}.gSystemCenter{grid-row:auto;grid-column:1/-1}.gSystemCenter img{width:150px}.gSystemCenter strong{margin-bottom:22px}.gSystemNode{grid-row:auto;grid-column:auto;min-height:70px;padding:12px 8px;font-size:13px;gap:6px}.gSystemNode svg:first-child{width:17px}.gSystemNode svg:last-child{display:none}
  .gWorkflow{padding:65px 0 45px}.gSteps{grid-template-columns:1fr;margin-top:31px;gap:12px;padding-left:22px}.gSteps:before{display:block;left:5px;right:auto;top:25px;bottom:25px;width:1px;height:auto}.gSteps article{min-height:0;padding:18px;display:grid;grid-template-columns:32px 1fr;column-gap:9px}.gSteps h3{margin:0;align-self:center;font-size:21px}.gSteps p{grid-column:2;margin-top:3px}.gStepNode{left:-23px;top:25px}
  .gFaq{padding:6px 0 60px}.gFinal{flex-direction:column;text-align:center;padding:45px 5% 0;min-height:0}.gFinalVisual{position:relative;width:min(90%,340px);margin-top:5px}.gFinal h2{margin-bottom:22px}.gFoot{font-size:14px;gap:22px 15px;padding:45px 0}.gPrice a svg{display:none}

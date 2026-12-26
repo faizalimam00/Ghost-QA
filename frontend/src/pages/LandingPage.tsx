@@ -1,5 +1,5 @@
 import {Header} from '../components/Header';
-import {useLayoutEffect,useRef,useState} from 'react';
+import {Fragment,useLayoutEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {ArrowRight,ArrowUpRight,ArrowDown,ArrowUp,Globe2,ShieldCheck,Braces,Terminal,ScanLine,Search,Layers3,FileCode2,RefreshCw,Sparkles,Monitor,Smartphone,Route,CheckCircle2,LockKeyhole,Code2} from 'lucide-react';
 import {gsap} from 'gsap';
@@ -50,9 +50,9 @@ function FeatureExplorer(){
  const [active,setActive]=useState(0);const feature=features[active],Icon=feature.icon;
  return <section id="product" className="gFeatureSection gWrap">
  <div className="gSectionHeading gReveal"><div><div className="gLabel">What GhostQA does</div><h2>Find the issue.<br/><em>Know the next step.</em></h2></div><p>Go beyond a single score. Explore the tools that help you understand your website, from its source to its next release.</p></div>
- <div className="gFeatureGrid">
- <div className="gFeatureList" aria-label="Audit capabilities">{features.map(({id,label,icon:FeatureIcon},i)=><button type="button" key={id} aria-pressed={i===active} onClick={()=>setActive(i)} className={i===active?'selected':''}><FeatureIcon size={24}/><span>{label}</span><ArrowUpRight size={19}/></button>)}</div>
- <article className="gFeaturePanel" aria-live="polite"><div key={feature.id} className="gPanelContent"><div className="gFeatureArt"><div className="gArtOrbit"/><div className="gArtOrbit second"/><Icon size={76} strokeWidth={1.2}/></div><h3>{feature.title}</h3><p>{feature.description}</p><ul>{feature.items.map(([name,value])=><li key={name}><CheckCircle2 size={17}/><span><b>{name}</b><small>{value}</small></span></li>)}</ul><Link className="gText" to={feature.link}>{feature.action}<ArrowUpRight size={17}/></Link></div></article>
+ <div className="gFeatureGrid" aria-label="Audit capabilities">
+ {features.map(({id,label,icon:FeatureIcon},i)=><Fragment key={id}><button type="button" style={{gridRow:i+1}} aria-pressed={i===active} aria-controls={i===active?'capability-detail':undefined} onClick={()=>setActive(i)} className={i===active?'selected':''}><FeatureIcon size={24}/><span>{label}</span><ArrowUpRight size={19}/></button>
+ {i===active&&<article id="capability-detail" className="gFeaturePanel" aria-live="polite"><div key={feature.id} className="gPanelContent"><div className="gFeatureArt"><div className="gArtOrbit"/><div className="gArtOrbit second"/><Icon size={76} strokeWidth={1.2}/></div><h3>{feature.title}</h3><p>{feature.description}</p><ul>{feature.items.map(([name,value])=><li key={name}><CheckCircle2 size={17}/><span><b>{name}</b><small>{value}</small></span></li>)}</ul><Link className="gText" to={feature.link}>{feature.action}<ArrowUpRight size={17}/></Link></div></article>}</Fragment>)}
  </div></section>
 }
 function Connector(){return <div className="gConnector" aria-hidden="true"><div className="gConnectorLine"/><div className="gConnectorDot"/></div>}

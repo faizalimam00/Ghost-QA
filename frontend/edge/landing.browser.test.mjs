@@ -33,6 +33,7 @@ test('landing capabilities, mobile navigation and reduced motion',async t=>{
  }
  for(const width of [768,390,320]){
   await page.setViewportSize({width,height:844});await page.evaluate(()=>scrollTo(0,0));
+  if(width<=760){await page.getByRole('button',{name:'SEO & discovery',exact:true}).click();assert.equal(await page.locator('.gFeatureGrid > button.selected + #capability-detail').count(),1);await page.evaluate(()=>scrollTo(0,0));}
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow at '+width);
   const open=page.getByRole('button',{name:'Open menu'});await open.click();
   assert.equal(await page.getByRole('button',{name:'Close menu'}).getAttribute('aria-expanded'),'true');
