@@ -1,0 +1,29 @@
+.robots-workspace{min-width:0;container-type:inline-size}
+.robot-heading,.robot-section-heading,.robot-compact-row{display:flex;align-items:center;gap:10px}
+.robot-heading,.robot-compact-row{justify-content:space-between;flex-wrap:wrap}
+.robot-section-heading>svg{color:var(--robot-accent,#b63a23);flex-shrink:0}
+.robot-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.robot-panel{border:1px solid var(--robot-border,rgba(127,127,127,.20));border-radius:14px!important;box-shadow:none!important}
+.robot-filter-tabs{display:flex;flex-wrap:wrap;gap:5px;padding:4px;background:rgba(127,127,127,.065);border-radius:10px}
+.robot-filter-tabs .MuiButton-root{flex:1 1 auto;min-width:0;font-size:.76rem;text-transform:none;white-space:nowrap}
+.robot-crawler-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;animation:robot-enter .18s ease-out}
+.robot-choice.MuiFormControlLabel-root,.robot-path.MuiFormControlLabel-root{margin:0;min-width:0;border:1px solid rgba(127,127,127,.22);border-radius:9px;padding:2px 5px 2px 2px;transition:background .17s,border-color .17s,transform .17s;cursor:pointer}
+.robot-choice .MuiFormControlLabel-label{min-width:0;flex:1;padding:5px 0}
+.robot-choice:hover,.robot-path:hover{border-color:var(--robot-accent,#b63a23);transform:translateY(-1px)}
+.robot-choice.is-selected,.robot-path.is-selected{border-color:var(--robot-accent,#b63a23);background:rgba(182,58,35,.08)}
+.robot-check{width:19px;height:19px;display:grid;place-items:center;border:1.5px solid #898989;border-radius:5px;transition:background .17s,border .17s,transform .17s}
+.robot-check.checked{background:var(--robot-accent,#b63a23);border-color:var(--robot-accent,#b63a23);color:white;animation:robot-pop .23s cubic-bezier(.2,.8,.3,1.4)}
+.robot-choice .Mui-focusVisible .robot-check{outline:2px solid currentColor;outline-offset:3px}
+.robot-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.robot-path .MuiFormControlLabel-label{min-width:0;overflow-wrap:anywhere}
+.robot-preview-wrap{position:sticky;top:20px;min-width:0}
+.robot-preview-code{margin:0;min-height:210px;max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem;line-height:1.65;padding:15px;border:1px solid;border-radius:9px;animation:robot-enter .2s ease-out}
+.robot-preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.robot-expanded{transform:rotate(180deg)}
+.robot-compact-row svg{transition:transform .18s}
+@keyframes robot-pop{0%{transform:scale(.8)}70%{transform:scale(1.13)}100%{transform:scale(1)}}
+@keyframes robot-enter{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@container(max-width:1050px){.robot-layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.robot-path-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:810px){.robot-layout{grid-template-columns:1fr}.robot-preview-wrap{position:static}}
+@container(max-width:340px){.robot-crawler-grid,.robot-path-grid{grid-template-columns:1fr}.robot-heading{align-items:flex-start}.robot-preview-code{min-height:140px}}
+@media(prefers-reduced-motion:reduce){.robots-workspace *, .robots-workspace *::before,.robots-workspace *::after{animation:none!important;transition:none!important;transform:none!important}}
