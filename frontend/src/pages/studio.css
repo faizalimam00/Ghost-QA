@@ -92,3 +92,42 @@
 }
 @media(max-width:370px){.gNav .gBtn svg,.gStart .gBtn svg{display:none}.gNav .gBtn{padding:8px 10px}.gMini{padding:20px 8px}}
 @media(prefers-reduced-motion:reduce){.studio *{animation:none!important;transition:none!important}}
+
+/* The track keeps native scrolling, links and keyboard navigation. */
+.flying.gTrack{max-width:none;display:block;isolation:isolate;overflow:clip}
+.flying .gStage{margin:0 0 -100svh;position:sticky;height:100svh;top:0;display:block;--side:1;--veil:1}
+.flying .gLens{height:100%;overflow:hidden;background:#ece8e2}
+.flying .gLens img{height:58%;width:47%;left:calc(26.5% + var(--side)*23%);top:21%}
+.flying .gLens:before{display:none}
+.flying .gLens:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#faf9f6 1%,#faf9f6f7 27%,#faf9f6dd 41%,#faf9f600 65%);opacity:var(--veil);pointer-events:none}
+.flying .gStage:is([data-scene="1"],[data-scene="3"],[data-scene="5"]) .gLens:after{transform:scaleX(-1)}
+.flying .gStage:is([data-scene="3"],[data-scene="4"],[data-scene="5"]) .gLens:after{background:linear-gradient(90deg,#0d1020 1%,#0d1020f7 27%,#0d1020df 41%,transparent 65%)}
+.flying .gCopy{display:block;width:100%;padding:0;pointer-events:none}
+.flying .gCopy section{box-sizing:border-box;min-height:100svh;width:44%;margin:0 0 44svh 6%;border:0;padding:105px 0 86px;text-align:left;align-items:flex-start;will-change:transform,opacity}
+.flying .gCopy section:nth-child(even){margin-left:53%;width:41%}
+.flying .gCopy section:last-child{margin-bottom:0}
+.flying .gCopy section:nth-child(n+4){color:white;--dim:#dadce4;--accent:#ff996f}
+.flying .gCopy section:nth-child(n+4) .gText{border-color:#ffffff59}
+.flying .gCopy section:nth-child(n+4) code{background:#ffffff0d;border:1px solid #ffffff21}
+.flying .gCaption{display:flex;left:50%;transform:translateX(-50%);bottom:3%;padding:5px 6px 5px 22px;background:#fffffff2;box-shadow:0 5px 28px #0002;border-radius:40px;white-space:nowrap;z-index:4}
+.gCaption nav{display:flex;position:relative}
+.gCaption nav button{width:30px;border:none;border-radius:0;background:none}
+.gCaption nav button:before{content:'';width:24px;height:4px;background:#cfccd1;border-radius:4px}
+.gCaption nav button:is(:hover,[aria-current]):before{background:#e7481f}
+.gCaption nav:after{content:'';height:2px;position:absolute;bottom:5px;left:0;right:0;background:#e7481f;transform-origin:left;transform:scaleX(var(--travel))}
+.gCopy section:focus-within{pointer-events:auto!important}
+@media(max-width:760px){
+ .flying .gLens{height:44svh;top:65px}
+ .flying .gStage{background:#faf9f6}
+ .flying .gStage:is([data-scene="3"],[data-scene="4"],[data-scene="5"]){background:#0d1020}
+ .flying .gStage .gLens:after,.flying .gStage[data-scene] .gLens:after{background:linear-gradient(transparent 74%,#faf9f6)}
+ .flying .gStage:is([data-scene="3"],[data-scene="4"],[data-scene="5"])[data-scene] .gLens:after{background:linear-gradient(transparent 74%,#0d1020)}
+ .flying .gCopy section,.flying .gCopy section:nth-child(even){width:88%;margin-left:6%;padding:calc(41svh + 64px) 0 82px;justify-content:flex-start;gap:12px}
+ .flying h1 br{display:none}.flying .gStart h1{font-size:clamp(38px,10vw,56px)}
+ .flying .gStop h2,.flying .gStop p,.flying .gWidths,.flying .gStop code{margin:10px 0}
+ .flying .gStop code{padding:10px;font-size:12px}
+ .flying .gCaption{bottom:12px;padding-left:12px;gap:6px}
+ .flying .gCaption span{display:none}
+ .gCaption nav button{width:35px}
+ .gTrack:not(.flying) .gCaption{display:flex;bottom:0}
+}

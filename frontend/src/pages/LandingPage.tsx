@@ -13,11 +13,11 @@ const Sculpture=lazy(()=>import('../components/Sculpture'));
 const email='business@superagento.in';
 export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main></div>}
 const chapters=[
- {id:'why',tag:'About GhostQA',title:'One URL. Two views.',detail:'We built GhostQA for people who ship their own sites. Deep Scan captures the first screen at desktop and phone widths, then flags layout problems you can inspect.',icon:Smartphone,link:'#product',label:'Explore a real report'},
- {id:'source',tag:'Search readiness',title:'Read the HTML your server sends.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to five pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
+ {id:'why',tag:'About GhostQA',title:'One site, two screens.',detail:'We built GhostQA for people who ship their own sites. Deep Scan captures the first screen at desktop and phone widths, then flags layout problems you can inspect.',icon:Smartphone,link:'#product',label:'Explore a real report'},
+ {id:'source',tag:'Search readiness',title:'See the source.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to five pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
  {id:'privacy',tag:'Privacy',title:'Keep previews private.',detail:'Only your account can open its previews. GhostQA limits browser requests to the same origin, compresses each image and expires it after four days. Delete previews sooner from the inspector.',icon:ShieldCheck,link:'/docs#visual',label:'Read the capture guide'},
- {id:'handoff',tag:'AI coding workflow',title:'Give your agent a reproducible task.',detail:'Copy a repair prompt from the inspector into your coding assistant. It includes the URL, screen sizes and observed failures. You choose what to share.',icon:Terminal,link:'/docs#seo',label:'Explore repair prompts'},
- {id:'automation',tag:'API & automation',title:'Check the next release.',detail:'Start an authorized scan from your deployment workflow. Compare the same URL across releases and review each changed search check alongside saved desktop previews.',icon:Braces,link:'/api-reference',label:'Read the API reference'}
+ {id:'handoff',tag:'AI coding workflow',title:'Send a better bug report.',detail:'Copy a repair prompt from the inspector into your coding assistant. It includes the URL, screen sizes and observed failures. You choose what to share.',icon:Terminal,link:'/docs#seo',label:'Explore repair prompts'},
+ {id:'automation',tag:'API & automation',title:'Compare releases.',detail:'Start an authorized scan from your deployment workflow. Compare the same URL across releases and review each changed search check alongside saved desktop previews.',icon:Braces,link:'/api-reference',label:'Read the API reference'}
 ];
 function Example(){
  const [mobile,setMobile]=useState(false),[fixed,setFixed]=useState(false);
@@ -51,27 +51,67 @@ function Journey(){
  const [view,setView]=useState(0),[motion,setMotion]=useState(false),[pause,setPause]=useState(false);
  const nav=useNavigate(),{user,setPendingUrl}=useAppStore(),[url,setUrl]=useState('');
  useLayoutEffect(()=>{
-  const el=track.current!,mq=matchMedia('(min-width: 761px) and (prefers-reduced-motion: no-preference)');
+  const el=track.current!,mq=matchMedia('(prefers-reduced-motion: no-preference)');
   const change=()=>setMotion(mq.matches);change();mq.addEventListener('change',change);
-  const mm=gsap.matchMedia();
-  mm.add('(prefers-reduced-motion: no-preference)',()=>{
-   const ctx=gsap.context(()=>{
-    gsap.from('.gStart > *',{y:15,opacity:0,duration:.52,stagger:.055,ease:'power2.out'});
-    el.querySelectorAll('.gStop article').forEach(article=>gsap.from(article,{scale:.89,y:38,transformOrigin:'left center',scrollTrigger:{trigger:article,start:'top bottom',end:'center 58%',scrub:.45}}));
-    ScrollTrigger.create({trigger:el,start:'top top',end:'bottom bottom',onUpdate:self=>{progress.current=Math.min(5,5*self.progress);setView(Math.round(progress.current))}});
-   },el);return()=>ctx.revert()
-  });
-  return()=>{mq.removeEventListener('change',change);mm.revert()};
+  return()=>mq.removeEventListener('change',change)
  },[]);
- return <div className="gTrack" ref={track}>
+ const flying=motion&&!pause;
+ useLayoutEffect(()=>{
+  if(!flying)return;
+  const el=track.current!,sections=Array.from(el.querySelectorAll<HTMLElement>('.gCopy section'));
+  const stage=el.querySelector<HTMLElement>('.gStage')!;
+  const ctx=gsap.context(()=>{
+   const state={distance:0};
+   const render=()=>{
+    const y=state.distance;
+    let i=0;
+    while(i<4&&sections[i+1].offsetTop<=y)i++;
+    const u=gsap.utils.clamp(0,1,(y-sections[i].offsetTop)/(sections[i+1].offsetTop-sections[i].offsetTop));
+    const p=i+u,n=Math.round(p),gap=Math.abs(p-n);
+    progress.current=p;setView(n);
+    stage.style.setProperty('--veil',String(gsap.utils.clamp(0,1,(.5-gap)*4)));
+    stage.style.setProperty('--travel',String(p/5));
+    stage.style.setProperty('--side',String(Math.cos(p*Math.PI)));
+    sections.forEach((section,j)=>{
+     const d=p-j,opacity=gsap.utils.clamp(0,1,(.47-Math.abs(d))*4.8);
+     // Counter a portion of the scroll while the camera moves through a station.
+     if(!opacity){
+      gsap.set(section,{y:0,xPercent:0,scale:1,opacity:0,pointerEvents:'none'});
+      return
+     }
+     const hold=(y-section.offsetTop)*.78;
+     gsap.set(section,{y:hold,xPercent:(j%2?1:-1)*d*38,scale:1+d*.46,opacity,pointerEvents:opacity>.2?'auto':'none'});
+    });
+   };
+   gsap.to(state,{distance:()=>sections[5].offsetTop,ease:'none',onUpdate:render,
+    scrollTrigger:{trigger:el,start:'top top',end:()=>'+='+sections[5].offsetTop,scrub:.28,invalidateOnRefresh:true}});
+   render();
+   const onHash=()=>{
+    const target=sections.find(section=>section.id&&'#'+section.id===location.hash);
+   if(target)window.scrollTo(0,el.getBoundingClientRect().top+scrollY+target.offsetTop);
+   };
+   onHash();window.addEventListener('hashchange',onHash);
+   return()=>window.removeEventListener('hashchange',onHash);
+  },el);
+  return()=>ctx.revert()
+ },[flying]);
+ return <div className={'gTrack'+(flying?' flying':'')} ref={track}>
  <div className="gStage" data-scene={view}><div className="gLens">
  <img src="/ghost.svg" alt="" width="600" height="600"/>
- {motion&&!pause&&<Suspense fallback={null}><Sculpture progress={progress}/></Suspense>}
- </div><div className="gCaption"><span>0{view+1} / 06 &nbsp; {view?chapters[view-1].tag:'GhostQA'}</span>
- {motion&&<button onClick={()=>setPause(!pause)} aria-label={pause?'Play 3D animation':'Pause 3D animation'}>{pause?<Play size={15}/>:<Pause size={15}/>}</button>}</div></div>
+ {flying&&<Suspense fallback={null}><Sculpture progress={progress}/></Suspense>}
+ </div><div className="gCaption">
+ <span>0{view+1} / 06 &nbsp; {view?chapters[view-1].tag:'GhostQA'}</span>
+ {flying&&<nav aria-label="Tour chapters">{['Start',...chapters.map(c=>c.tag)].map((tag,i)=><button key={tag} title={tag} aria-label={tag} aria-current={view===i?'step':undefined} onClick={()=>{
+ const section=track.current!.querySelectorAll<HTMLElement>('.gCopy section')[i];
+ window.scrollTo({top:track.current!.getBoundingClientRect().top+scrollY+section.offsetTop,behavior:'smooth'});
+ }}/>)}</nav>}
+ {motion&&<button onClick={()=>{
+ const index=view;setPause(!pause);
+ requestAnimationFrame(()=>{const el=track.current!;window.scrollTo(0,scrollY+el.getBoundingClientRect().top+el.querySelectorAll<HTMLElement>('.gCopy section')[index].offsetTop)})
+ }} aria-label={pause?'Play 3D animation':'Pause 3D animation'}>{pause?<Play size={15}/>:<Pause size={15}/>}</button>}</div></div>
  <div className="gCopy"><section className="gStart">
  <div className="gLabel"><span/>Website QA &amp; technical SEO</div>
- <h1>Catch bugs<br/>before <em>launch.</em></h1>
+ <h1>Catch bugs <br/>before <em>launch.</em></h1>
  <p>See how your site fits a phone, check what search engines can read and turn findings into fixes.</p>
  <form onSubmit={e=>{e.preventDefault();if(!url.trim())return;setPendingUrl(url.trim());nav(user?'/app':'/register')}}>
  <Globe2 size={19}/><input aria-label="Website URL" inputMode="url" required placeholder="yourwebsite.com" value={url} onChange={e=>setUrl(e.target.value)}/>
