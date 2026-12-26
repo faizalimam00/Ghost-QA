@@ -20,6 +20,7 @@ export function publicPages():Plugin{
     const content='<main class="public-intro" style="max-width:64rem;margin:12vh auto;padding:32px;font:18px/1.6 system-ui"><h1>'+h1+'</h1><p>'+description+'</p><nav aria-label="GhostQA">'+links+'</nav></main>';
     const html=shell.replace(/<title>.*?<\/title>/,'<title>'+title+' · GhostQA</title>')
       .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="'+description+'"><link rel="canonical" href="https://ghostqa.pages.dev/'+path+'">')
+      .replace('</head>','<meta property="og:type" content="website"><meta property="og:site_name" content="GhostQA"><meta property="og:title" content="'+title+' · GhostQA"><meta property="og:description" content="'+description+'"><meta property="og:url" content="https://ghostqa.pages.dev/'+path+'"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="'+title+' · GhostQA"><meta name="twitter:description" content="'+description+'"></head>')
       .replace('<div id="root"></div>','<div id="root">'+content+'</div>');
     if(!html.includes('<h1>'))this.error('Missing static content');
     if(path)this.emitFile({type:'asset',fileName:path+'.html',source:html});

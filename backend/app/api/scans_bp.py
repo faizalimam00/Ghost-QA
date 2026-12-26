@@ -544,6 +544,8 @@ def consolidated_prompt(scan_id: str):
         scan = repo.get_scan(sid, user_id=g.current_user_id)
         if not scan:
             return jsonify({"error": "Scan not found"}), 404
+        if scan.mode != "deep":
+            return jsonify({"error": "Repair prompts require a deep scan."}), 409
         issues = repo.list_issues(scan.id)
         selected = [
             _serialize_issue(i)
@@ -654,6 +656,8 @@ def get_issue_prompt(issue_id: str):
         scan = ScanRepository(db).get_scan(issue.scan_id, user_id=g.current_user_id)
         if not scan:
             return jsonify({"error": "Forbidden"}), 403
+        if scan.mode != "deep":
+            return jsonify({"error": "Repair prompts require a deep scan."}), 409
         prompt = build_issue_fix_prompt(_serialize_issue(issue), assistant_target=target)
         return jsonify({"prompt": prompt}), 200
 
@@ -677,6 +681,8 @@ def ai_analyze_issue(issue_id: str):
         if not scan:
             return jsonify({"error": "Forbidden"}), 403
 
+        if scan.mode != "deep":
+            return jsonify({"error": "Repair prompts require a deep scan."}), 409
         prov = AIProviderRepository(db).get_default_provider(g.current_user_id)
         if not prov:
             return jsonify({"error": "No AI provider configured. Add one in Settings -> AI Providers."}), 400

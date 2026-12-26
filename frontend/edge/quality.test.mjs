@@ -20,7 +20,7 @@ test('discovery checks separate file presence and recognizable structure',()=>{
  ])assert.equal(discoveryCheck('/'+file,body).status,expected)
 });
 test('workerd parses source, checks attempted links, respects exclusions and preserves partial results',async t=>{
- const modules=['audit.js','quality.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
+ const modules=['audit.js','quality.js','security.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
  const seen=[];
  const mf=new Miniflare(convertV4MiniflareOptions({compatibilityDate:'2025-09-01',modules:[
   {type:'ESModule',path:'run.js',contents:"import {auditSite} from './audit.js';export default {async fetch(){return Response.json(await auditSite('https://example.com/',5,['/skip']))}}"},...modules],
@@ -33,13 +33,14 @@ test('workerd parses source, checks attempted links, respects exclusions and pre
    if(u.pathname==='/robots.txt')return new Response('User-agent: *\nAllow: /');
    if(u.pathname==='/sitemap.xml')return new Response('<html></html>',{headers:{'content-type':'application/xml'}});
    if(u.pathname==='/llms.txt')return new Response('x'.repeat(140000));
-   return new Response('<html lang="en"><head><script src="/bundle.js"></script></head><body><h1>A</h1><h3>B</h3><label>Name<input></label><input id="city"><label for="city">City</label><input><div id="a"></div><div id="a"></div><iframe></iframe><a href="/skip">Excluded</a><a href="/lost">Gone</a><a href="/offsite">Moved</a><a href="/ok">OK</a></body></html>',{headers:{'content-type':'text/html'}})
+   return new Response('<html lang="en"><head><script src="/bundle.js"></script></head><body><!-- TODO review .env before release --><h1>A</h1><h3>B</h3><label>Name<input></label><input id="city"><label for="city">City</label><input><div id="a"></div><div id="a"></div><iframe></iframe><a href="/skip">Excluded</a><a href="/lost">Gone</a><a href="/offsite">Moved</a><a href="/ok">OK</a></body></html>',{headers:{'content-type':'text/html'}})
   }}));
  t.after(()=>mf.dispose());
  const response=await mf.dispatchFetch('http://localhost/');
  assert.equal(response.status,200);
  const audit=await response.json(),rows=audit.pages[0].dom_summary.quality;
  const item=name=>rows.find(c=>c.name===name);
+ assert.equal(item('Public maintenance comments').status,'review');assert.equal(item('Environment file references in comments').status,'review');assert(!JSON.stringify(audit).includes('TODO review'));
  assert.equal(audit.pages.length,2);assert(!seen.includes('/skip'));
  assert.equal(item('https://example.com/lost').priority,'High');
  assert.equal(item('https://example.com/offsite').status,'unchecked');

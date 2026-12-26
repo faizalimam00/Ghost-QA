@@ -1,3 +1,4 @@
+import {securityChecks} from './security.js';
 import {sourceReview,result,discoveryCheck} from './quality.js';
 // Bounded public HTTPS HTML audit. No browser automation or JavaScript execution.
 export function normalizeTarget(input) {
@@ -43,7 +44,7 @@ async function requestPublic(url,{accept='text/html',redirects=2}={}) {
       const next=normalizeTarget(new URL(res.headers.get('location'),u).href);
       await res.body?.cancel(); if(next.origin!==origin)throw new Error('Redirected to another hostname; scan its final HTTPS URL directly.');u=next;continue;
     }
-    return {res,url:u.href,ttfb:Date.now()-started};
+    return {res,url:u.href,ttfb:Date.now()-started,redirectCount:i};
   }
   throw new Error('Too many redirects.');
 }
@@ -58,21 +59,34 @@ export function seoChecks(m,status,header=''){
     make('Indexing directive',!/(?:^|[\s,:])(?:noindex|none)(?:$|[\s,])/i.test(robots),robots||'No explicit restriction','Review unintended noindex directives.'),
     make('Language',!!m.language,m.language||'Missing','Set the document language.'),
     make('Image alt attributes',m.missing_alt===0,m.missing_alt+' missing','Add meaningful alt text or empty alt for decorative images.'),
+    ...(m.og_title!==undefined?[
+      make('Open Graph metadata',!!m.og_title&&!!m.og_description&&!!m.og_image,'Title: '+(m.og_title?'present':'missing')+' · description: '+(m.og_description?'present':'missing')+' · image: '+(m.og_image?'present':'missing'),'Declare accurate og:title, og:description and og:image for sharing.'),
+      make('Twitter card',!!m.twitter_card,m.twitter_card||'Missing','Declare twitter:card where social previews are useful.'),
+      make('Mobile viewport',!!m.viewport,m.viewport||'Missing','Declare an appropriate responsive viewport.'),
+      make('Title length',m.title.length>0&&m.title.length<=65,m.title.length+' characters','Review concise, descriptive titles; 65 is a heuristic, not a ranking rule.'),
+      make('Description length',m.description.length>0&&m.description.length<=170,m.description.length+' characters','Review concise page-specific descriptions; 170 is a heuristic.'),
+    ]:[]),
   ]};
 }
 async function inspect(url,depth,observation={}) {
-  const {res,url:finalUrl,ttfb}=await requestPublic(url);
+  const {res,url:finalUrl,ttfb,redirectCount}=await requestPublic(url);
   observation.status=res.status;
   const type=res.headers.get('content-type')||'';
-  const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0};
+  const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0,og_title:'',og_description:'',og_image:'',twitter_card:'',viewport:''};
   const links=new Map(); const root=new URL(finalUrl);
   if(!/text\/html|application\/xhtml\+xml/i.test(type)){await res.body?.cancel();throw new Error('Target did not return HTML.');}
   const html=await boundedText(res);
+  let maintenanceComments=0, environmentReferences=0;
+  // Only retain category counts. Never store comment text, paths or credential values.
   const review=sourceReview();
   await review.attach(new HTMLRewriter())
+    .onDocument({comments(comment){
+      if(/\b(?:TODO|FIXME|HACK)\b/i.test(comment.text))maintenanceComments++;
+      if(/(?:^|[\s/'"])\.env(?:\b|$)/i.test(comment.text))environmentReferences++;
+    }})
     .on('html',{element(e){m.language=(e.getAttribute('lang')||'').slice(0,40);}})
     .on('title',{text(t){m.title=(m.title+t.text).slice(0,500);}})
-    .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
+    .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);const property=(e.getAttribute('property')||'').toLowerCase();if(property==='og:title')m.og_title=v;if(property==='og:description')m.og_description=v;if(property==='og:image')m.og_image=v;if(n==='twitter:card')m.twitter_card=v;if(n==='viewport')m.viewport=v;if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
     .on('link[rel]',{element(e){if((e.getAttribute('rel')||'').split(/\s+/).includes('canonical'))try{m.canonical=new URL(e.getAttribute('href'),root).href.slice(0,1024);}catch{}}})
     .on('h1',{element(){m.h1_count++;}})
     .on('img',{element(e){if(!e.hasAttribute('alt'))m.missing_alt++;}})
@@ -80,10 +94,18 @@ async function inspect(url,depth,observation={}) {
     .on('a[href]',{element(e){if(links.size>=100)return;try{const u=new URL(e.getAttribute('href'),root);u.hash='';if(u.origin===root.origin&&!u.search&&u.href!==root.href&&u.href.length<=1800&&!/\.(pdf|zip|png|jpg|jpeg|svg|webp|mp4|css|js|xml|txt)$/i.test(u.pathname)&&!/(?:^|\/)(logout|signout|delete|remove|admin|account|checkout|cart|api|auth)(?:\/|$)/i.test(u.pathname))links.set(u.href,{url:u.href,text:'',source:'link'});}catch{}}})
     .transform(new Response(html,{headers:{'content-type':'text/html'}})).text();
   m.title=m.title.trim();m.description=m.description.trim();
-  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality:review.finish(ttfb,new TextEncoder().encode(html).length),seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
+  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality:[...review.finish(ttfb,new TextEncoder().encode(html).length),result('Links','Redirect hops',redirectCount<=1,redirectCount+' same-origin redirect hops','Use final destination URLs and avoid unnecessary redirect chains.','Low'),...securityChecks(res.headers,finalUrl,html),
+      ...(maintenanceComments?[result('Release hygiene','Public maintenance comments',false,maintenanceComments+' source comments contain maintenance markers','Inspect the original template. Remove obsolete notes before publishing.','Low')]:[]),
+      ...(environmentReferences?[result('Security','Environment file references in comments',false,environmentReferences+' comments mention an environment filename','Review the build output locally. Remove internal notes and exclude environment files from public artifacts. A reference alone does not establish exposure.')]:[])],seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
 }
-export async function auditSite(target,maxPages,excluded=[]) {
+export async function auditSite(target,maxPages,excluded=[],mode="deep") {
   const root=normalizeTarget(target); await checkPublicHost(root.hostname);
+  if(mode==='quick'){
+    const {res,url,ttfb}=await requestPublic(root.href);
+    await res.body?.cancel();
+    const check=result('Availability','HTTP response',res.ok,'HTTP '+res.status,'Review the public entry point and its redirect configuration.');
+    return {discovered:1,errors:[],pages:[{id:crypto.randomUUID(),url,status_code:res.status,load_time_ms:ttfb,title:'',internal_links:[],performance:{http_response_ms:ttfb},dom_summary:{seo:{checks:[]},quality:[check]}}]};
+  }
   const first=await inspect(root.href,0); const pages=[first]; const visited=new Set([first.url]);const errors=[];
   const paths=first.internal_links.filter(l=>!excluded.some(x=>new URL(l.url).pathname.startsWith(x))).slice(0,maxPages-1);
   const observed=paths.map(()=>({}));
@@ -111,5 +133,15 @@ export async function auditSite(target,maxPages,excluded=[]) {
     return file;
   }));
   for(const f of first.dom_summary.seo.discovery_files)if(f.check)first.dom_summary.quality.push(f.check);
+  for(const field of ['title','description']){
+    const seen=new Map();
+    for(const page of pages){
+      const value=page.dom_summary.seo.metadata[field]?.trim().toLowerCase();
+      if(!value)continue;
+      const prior=seen.get(value);
+      if(prior)page.dom_summary.quality.push(result('SEO quality','Duplicate '+field,false,'Matches another sampled page: '+prior,'Use unique metadata where the pages serve different purposes.','Low'));
+      else seen.set(value,page.url);
+    }
+  }
   return {pages,discovered:1+first.internal_links.length,errors};
 }

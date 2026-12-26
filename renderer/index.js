@@ -80,7 +80,22 @@ export default {
            if(total)add(name,!count,count+' of '+total+' visible elements flagged',fix,first);
          }
          const nav=performance.getEntriesByType('navigation')[0];
-         return {checks,dom:Math.round(nav?.domContentLoadedEventEnd||0),width:w,height:h};
+         const controls=Array.from(document.querySelectorAll('button,[role="button"]')).filter(el=>el.getClientRects().length>0);
+         const disabled=controls.filter(el=>el.matches(':disabled,[aria-disabled="true"]')).length;
+         const unnamed=controls.filter(el=>!el.textContent.trim()&&!el.getAttribute('aria-label')&&!el.getAttribute('aria-labelledby')&&!el.getAttribute('title')&&!el.querySelector('img[alt],svg title')).length;
+         if(controls.length)add('Button names',unnamed===0,unnamed+' of '+controls.length+' visible buttons lack a detected name','Verify the accessibility tree and label unnamed controls.');
+         const enabledOnscreen=controls.filter(el=>{
+           const rect=el.getBoundingClientRect();
+           return !el.matches(':disabled,[aria-disabled="true"]') && rect.width>0 && rect.height>0 && rect.left>=0 && rect.top>=0 && rect.right<=w && rect.bottom<=h;
+         });
+         const covered=enabledOnscreen.filter(el=>{
+           const rect=el.getBoundingClientRect();
+           const target=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+           return !target || !el.contains(target);
+         });
+         if(enabledOnscreen.length)add('Button pointer targets',covered.length===0,covered.length+' of '+enabledOnscreen.length+' enabled on-screen buttons miss the center hit test','Inspect overlapping layers, pointer-events and overlays. Retest the intended interaction at this viewport.',covered[0]?.getBoundingClientRect());
+         const buttons={visible:controls.length,disabled,unnamed};
+         return {buttons,checks,dom:Math.round(nav?.domContentLoadedEventEnd||0),width:w,height:h};
        });
        stage=mobile?'mobile screenshot':'desktop screenshot';
        const bytes=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
