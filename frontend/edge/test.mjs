@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {handle} from './api.js';
 import {normalizeTarget,seoChecks} from './audit.js';
 const sqlite=new DatabaseSync(':memory:');
-const db={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>sqlite.prepare(sql).run(...args)};}};},batch:async stmts=>Promise.all(stmts.map(s=>s.bind().run()))};
+const db={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>({meta:sqlite.prepare(sql).run(...args)})};}};},batch:async stmts=>Promise.all(stmts.map(s=>s.bind().run()))};
 const env={GHOSTQA_DB:db};
 const context={waitUntil(){}};
 const origin='https://ghostqa.pages.dev';
@@ -65,4 +65,34 @@ test('dashboard counts real checks, reviews and storage for this owner only',asy
  assert.equal(metrics.checks,2);assert.equal(metrics.reviews,1);assert.equal(metrics.storage,9999900);
  assert.equal(recent_scans.find(s=>s.id==='s1').reviews,1);
  assert.equal(recent_scans.some(s=>s.id==='s4'),false);
+});
+test('deep scan starts one render, quick skips it and mobile bytes stay separate',async t=>{
+ const {access_token,user}=await (await req('/auth/login','POST',{email:'a@example.com',password:'long-password-123'})).json();
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original;delete global.HTMLRewriter;delete env.RENDERER;context.waitUntil=()=>{}});
+ global.HTMLRewriter=class{on(){return this}transform(r){return r}};
+ global.fetch=async url=>String(url).includes('dns-query')?Response.json({Status:0,Answer:[{type:1,data:'93.184.216.34'}]}):new Response('<p>Site</p>',{headers:{'content-type':'text/html'}});
+ let job,calls=0;
+ context.waitUntil=p=>job=p;
+ env.RENDERER={async fetch(_,init){
+   calls++;
+   const {id,owner}=JSON.parse(init.body);
+   assert.equal(owner,user.id);
+   sqlite.prepare('INSERT INTO captures VALUES(?,?,?,?)').run(id,owner,Date.now()+60000,new Uint8Array([1,2,3,4,5]));
+   sqlite.prepare('INSERT INTO visual_reports VALUES(?,?,?)').run(id,2,'{"mobile":{}}');
+   return Response.json({});
+ }};
+ for(const mode of ['quick','deep']){
+   const r=await req('/scans','POST',{target_url:'https://example.com',authorized_confirmed:true,mode},access_token);
+   const {scan}=await r.json();
+   await job;
+   assert.equal(calls,mode==='quick'?0:1);
+   if(mode==='quick')continue;
+   const path='/scans/'+scan.id;
+   assert.equal((await (await req(path,'GET',undefined,access_token)).json()).scan.config.renderState,'ready');
+   for(const [suffix,expected] of [['',[1,2]],['?device=mobile',[3,4,5]]]){
+     const res=await req(path+'/capture'+suffix,'GET',undefined,access_token);
+     assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],expected);
+   }
+ }
 });

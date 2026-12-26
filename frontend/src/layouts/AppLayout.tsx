@@ -58,6 +58,7 @@ export function AppLayout() {
     { label: 'Projects', path: '/app/projects', icon: <FolderKanban size={17} strokeWidth={1.6} /> },
     { label: 'Scans', path: '/app/scans', icon: <Activity size={17} strokeWidth={1.6} /> },
     { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
+    { label: 'robots.txt generator', path: '/app/robots', icon: <Code2 size={17} /> },
     { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
     { label: 'AI Providers', path: '/app/settings/ai', icon: <Bot size={17} strokeWidth={1.6} /> },
     { label: 'API reference', path: '/app/api-reference', icon: <Code2 size={17} /> },
@@ -127,9 +128,9 @@ export function AppLayout() {
               to={item.path}
               onClick={() => setMobileOpen(false)}
               sx={{
-                borderRadius: '12px',
-                mb: 0.4,
-                py: 0.9,
+                borderRadius: '6px',
+                mb: 0.25, mt: item.path==='/app/api-reference'?3:0,
+                py: 0.65,
                 px: 1.5,
                 bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#E9EFFF') : 'transparent',
                 color: active ? 'text.primary' : 'text.secondary',

@@ -2,7 +2,7 @@ import puppeteer from '@cloudflare/puppeteer';
 import {normalizeTarget, checkPublicHost} from '../frontend/edge/audit.js';
 const schema = 'CREATE TABLE IF NOT EXISTS captures (scan TEXT PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE, owner TEXT NOT NULL, expires INTEGER NOT NULL, jpeg BLOB NOT NULL)';
 async function prepare(db){
- await db.batch([schema,'CREATE INDEX IF NOT EXISTS capture_expiry ON captures(expires)','CREATE INDEX IF NOT EXISTS capture_owner ON captures(owner)'].map(s=>db.prepare(s)));
+ await db.batch([schema,'CREATE TABLE IF NOT EXISTS visual_reports (scan TEXT PRIMARY KEY REFERENCES captures(scan) ON DELETE CASCADE, split INTEGER NOT NULL, report TEXT NOT NULL)','CREATE INDEX IF NOT EXISTS capture_expiry ON captures(expires)','CREATE INDEX IF NOT EXISTS capture_owner ON captures(owner)'].map(s=>db.prepare(s)));
 }
 export default {
  async scheduled(_,env){
@@ -15,10 +15,11 @@ export default {
    const {id,owner}=await req.json(),db=env.DB;
    const row=await db.prepare("SELECT data FROM scans WHERE id=? AND user_id=? AND json_extract(data,'$.status')='completed'").bind(id,owner).first();
    if(!row)return new Response(null,{status:404});
-   const site=normalizeTarget(JSON.parse(row.data).target_url);
+   const site=normalizeTarget(JSON.parse(row.data).pages?.[0]?.url || JSON.parse(row.data).target_url);
    await checkPublicHost(site.hostname);
    await prepare(db);
    const now=Date.now();
+   await db.prepare('DELETE FROM captures WHERE scan=? AND expires<=?').bind(id,now).run();
    const used=await db.prepare('SELECT COALESCE(SUM(length(jpeg)),0) n FROM captures WHERE owner=? AND expires>?').bind(owner,now).first();
    if(used.n>=10000000)return Response.json({error:'10 MB storage limit reached.'},{status:409});
    let browser;
@@ -32,16 +33,56 @@ export default {
        try{const url=normalizeTarget(r.url());ok=url.origin===site.origin&&r.method()==='GET'&&(!r.isNavigationRequest()||r.frame()===page.mainFrame());}catch{}
        (ok?r.continue():r.abort()).catch(()=>{});
      });
-     const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:11000});
+     async function inspect(width,height,mobile){
+       if(mobile)await page.setViewport({width,height,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+       const response=await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:6500});
      if(!response?.ok()||new URL(page.url()).origin!==site.origin)throw Error('Navigation failed');
-     await page.waitForNetworkIdle({idleTime:400,timeout:2200}).catch(()=>{});
-     const jpeg=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
+     await page.waitForNetworkIdle({idleTime:350,timeout:1500}).catch(()=>{});
+       const metrics=await page.evaluate(()=>{
+         const root=document.documentElement,w=innerWidth,h=innerHeight;
+         const checks=[];
+         function add(name,pass,detail,fix,r){
+           const rect=r && {left:100*r.left/w,top:100*r.top/h,width:100*r.width/w,height:100*r.height/h};
+           checks.push({name,pass,detail,fix,rect});
+         }
+         const meta=document.querySelector('meta[name="viewport" i]')?.content||'';
+         add('Responsive viewport',/width\s*=\s*device-width/i.test(meta),meta.slice(0,120)||'Missing viewport tag','Set width=device-width, initial-scale=1.');
+         const extra=Math.max(0,root.scrollWidth-root.clientWidth);
+         add('Page width',extra<=1,extra+' px horizontal overflow','Constrain wide content and allow flex items to shrink.');
+         const groups=[
+           ['Control size','button,a[href],input:not([type=hidden]),select,[role=button]',(el,r)=>r.width<24||r.height<24,'Review controls below 24 × 24 CSS pixels and their spacing.'],
+           ['Text size','p,li,label,h1,h2,h3,button',el=>el.textContent.trim()&&parseFloat(getComputedStyle(el).fontSize)<14,'Review text below 14 CSS pixels.'],
+           ['Image descriptions','img',el=>!el.hasAttribute('alt'),'Add meaningful alt text or empty alt for decorative images.']
+         ];
+         for(const [name,selector,test,fix] of groups){
+           let total=0,count=0,first;
+           for(const el of Array.from(document.querySelectorAll(selector)).slice(0,500)){
+             const r=el.getBoundingClientRect();
+             if(!r.width||!r.height||r.bottom<=0||r.right<=0||r.left>=w||r.top>=h||getComputedStyle(el).visibility==='hidden')continue;
+             total++;
+             if(test(el,r)){count++;first??=r}
+           }
+           if(total)add(name,!count,count+' of '+total+' visible elements flagged',fix,first);
+         }
+         const nav=performance.getEntriesByType('navigation')[0];
+         return {checks,dom:Math.round(nav?.domContentLoadedEventEnd||0),width:w,height:h};
+       });
+       const bytes=await page.screenshot({type:'jpeg',quality:65,fullPage:false});
+       return {metrics,bytes};
+     }
+     const desktop=await inspect(1280,800,false);
+     const mobile=await inspect(390,844,true);
+     const jpeg=new Uint8Array(desktop.bytes.length+mobile.bytes.length);
+     jpeg.set(desktop.bytes);jpeg.set(mobile.bytes,desktop.bytes.length);
+     const report=JSON.stringify({desktop:desktop.metrics,mobile:mobile.metrics});
      const expires=Date.now()+4*86400000;
      // A single SQLite statement serializes the quota check with the write.
-     const result=await db.prepare(`INSERT OR IGNORE INTO captures(scan,owner,expires,jpeg)
+     const [result]=await db.batch([db.prepare(`INSERT OR IGNORE INTO captures(scan,owner,expires,jpeg)
        SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM scans WHERE id=? AND user_id=?)
        AND (SELECT COALESCE(SUM(length(jpeg)),0) FROM captures WHERE owner=? AND expires>?) + ? <= 10000000`)
-       .bind(id,owner,expires,jpeg.buffer.slice(jpeg.byteOffset,jpeg.byteOffset+jpeg.byteLength),id,owner,owner,Date.now(),jpeg.byteLength).run();
+       .bind(id,owner,expires,jpeg.buffer.slice(jpeg.byteOffset,jpeg.byteOffset+jpeg.byteLength),id,owner,owner,Date.now(),jpeg.byteLength),
+       db.prepare('INSERT OR IGNORE INTO visual_reports(scan,split,report) SELECT scan,?,? FROM captures WHERE scan=? AND owner=? AND expires=?')
+         .bind(desktop.bytes.length,report,id,owner,expires)]);
      return result.meta.changes?Response.json({expires,bytes:jpeg.byteLength}):Response.json({error:'Capture already exists or 10 MB limit reached.'},{status:409});
    }catch{return Response.json({error:'Browser unavailable or page could not be rendered. Try again later.'},{status:503});}
    finally{if(browser)await browser.close().catch(()=>{});}

@@ -1,3 +1,4 @@
+import {CloudReport} from './CloudReport';
 import { SeoReport } from '../components/SeoReport';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
@@ -104,7 +105,7 @@ export function ScanDetailPage() {
     enabled: Boolean(scanId),
     refetchInterval: (q) => {
       const st = q.state.data?.scan?.status;
-      return st === 'queued' || st === 'running' ? 2000 : false;
+      return q.state.data?.scan.config?.renderState === 'pending' || st === 'queued' || st === 'running' ? 2000 : false;
     },
   });
 
@@ -113,7 +114,7 @@ export function ScanDetailPage() {
 
   // Stream live SSE events while active
   useEffect(() => {
-    if (!scanId || !isActive) return;
+    if (!scanId || !isActive || scan?.config?.audit_type==='http_html') return;
     const es = new EventSource(`/api/v1/scans/${scanId}/stream`, { withCredentials: true });
     const handleMsg = (ev: MessageEvent) => {
       try {
@@ -149,7 +150,7 @@ export function ScanDetailPage() {
   const { data: comparisonData } = useQuery({
     queryKey: ['scan-compare', scanId, baselineCompareId],
     queryFn: () => apiRequest<{ comparison: RegressionComparison }>(`/api/v1/scans/${scanId}/compare/${baselineCompareId}`),
-    enabled: Boolean(scanId && baselineCompareId && !isActive),
+    enabled: Boolean(scanId && baselineCompareId && scan?.config?.audit_type!=='http_html' && !isActive),
   });
 
   const cancelMutation = useMutation({
@@ -288,6 +289,7 @@ export function ScanDetailPage() {
   const eventsToRender = liveEvents.length > (scan.events?.length || 0) ? liveEvents : scan.events || [];
   const latestShot = scan.screenshots?.[scan.screenshots.length - 1];
 
+  if(scan.config?.audit_type==='http_html')return <CloudReport key={scan.id} scan={scan} others={(projectScansData?.scans||[]).filter(s=>s.id!==scan.id&&s.status==='completed')}/>;
   // LIVE SCANNING INTERFACE
   if (isActive) {
     return (

@@ -15,82 +15,10 @@ interface DocSection {
 }
 
 const DOC_SECTIONS: DocSection[] = [
-  { id: "seo", category: "SEO", title: "Search readiness and discovery files", summary: "Run a public quick or deep scan, open SEO & discovery, and review metadata and indexing directives. The SEO checks read source HTML. Open a completed scan and select Capture screenshot to render its public URL in a desktop browser. Private JPEGs expire after four days and share a 10 MB account limit. Third-party assets are blocked. Automated visual comparisons, AI and journeys below require the original scanner.", bullets: ["Download robots.txt and llms.txt drafts from the observed pages. Review private paths before publishing.", "SEO observations are not verified search index coverage, rankings, or an accessibility certification.", "Use the API reference for programmatic scan creation and status retrieval."] },
-  {
-    id: 'getting-started',
-    category: 'Core Workflow',
-    title: 'Scanning Any External or Local Website',
-    summary:
-      'Enter any http:// or https:// website URL from the Dashboard, the global + New Scan modal, or Testing Lab. No SDK, source code, or GitHub access is required.',
-    bullets: [
-      'Quick Scan: Audits the primary URL across Desktop (1440x900) and Mobile (390x844) in seconds.',
-      'Deep Scan: Discovers internal routes via sitemap.xml and navigation links (up to 25 pages) across up to 5 responsive viewports, running interactive probing, axe-core accessibility, and lab performance checks.',
-      'User Journey Test: Converts plain-English instructions (e.g., "Open /pricing, switch to yearly, check FAQ on mobile") into a bounded, non-destructive browser action plan.',
-    ],
-  },
-  {
-    id: 'ai-engine',
-    category: 'AI & Prompts',
-    title: 'Configuring Top-Notch AI Analysis (Optional)',
-    summary:
-      'GhostQA runs 100% deterministically without an API key. Connecting OpenAI, DeepSeek, Google Gemini, OpenRouter, or local Ollama unlocks root-cause clustering, vision layout critique, autonomous exploration, and per-issue AI deep dives.',
-    bullets: [
-      'Text-Only Providers (e.g., DeepSeek): Automatically receive structured DOM summaries, bounding boxes, and CSS telemetry without image payloads.',
-      'Vision-Capable Models (e.g., GPT-4o, Gemini Flash, Claude): Receive actual viewport screenshots alongside DOM metrics to catch visual hierarchy and spacing flaws.',
-      'Per-Issue AI Deep Dive: Inside the Visual Issue Inspector, click "Analyze Root Cause with AI" to generate a tailored fix strategy and refined prompt.',
-    ],
-  },
-  {
-    id: 'vibe-prompts',
-    category: 'AI & Prompts',
-    title: 'Copy AI Fix Prompts & Consolidated Website Prompts',
-    summary:
-      'Every issue includes a Copy AI Fix Prompt tailored for Cline, Cursor, Claude Code, Codex, Lovable, Bolt, or Windsurf.',
-    bullets: [
-      'GhostQA never invents repository file paths—it supplies exact CSS selectors, viewport widths, expected vs. observed behavior, and rendered HTML.',
-      'Use "Fix My Website Prompt" to bundle selected issues into a single prioritized prompt for full-site repair.',
-    ],
-  },
-  {
-    id: 'inspector-regression',
-    category: 'Workflows',
-    title: 'Visual Issue Inspector, Website Map & Regression Diffs',
-    summary:
-      'Inspect screenshots with normalized bounding boxes, switch across discovered pages and devices side-by-side, and verify fixes via Rescan.',
-    bullets: [
-      'Compare Mode: View Desktop, Laptop, Tablet, and Mobile captures side-by-side with per-device issue counts.',
-      'Visual Website Map: See discovered routes grouped by crawl depth, HTTP status, load time, and issue density.',
-      'Regression Slider: Compare before/after screenshots with a draggable split slider and configure Ignored Dynamic Regions for live banners or timestamps.',
-    ],
-  },
-  {
-    id: 'authenticated-ssrf',
-    category: 'Security',
-    title: 'Authenticated Testing & SSRF Protection',
-    summary:
-      'Test logged-in dashboards safely with Fernet-encrypted credentials while protecting internal infrastructure from SSRF.',
-    bullets: [
-      'All URLs, redirects, and Playwright subrequests are validated against private RFC1918, loopback, link-local, and cloud metadata IP ranges.',
-      'Localhost scanning works only when ALLOW_LOCAL_TESTING=true is explicitly enabled for local development and Testing Lab fixtures.',
-      'Login credentials are encrypted at rest, never returned in API responses, and never forwarded to external AI providers. GhostQA never bypasses CAPTCHA or MFA.',
-    ],
-  },
-  {
-    id: 'deployment',
-    category: 'Operations',
-    title: 'Production Deployment & API Reference',
-    summary:
-      'Deploy GhostQA on any Linux VPS or macOS machine using PostgreSQL 14+, Gunicorn, Nginx, and the standalone Playwright worker—no Docker or Redis needed.',
-    bullets: [
-      'API Server: gunicorn -w 2 --threads 4 -b 127.0.0.1:5050 wsgi:app',
-      'Browser Worker: backend/.venv/bin/python backend/app/workers/worker.py (uses PostgreSQL FOR UPDATE SKIP LOCKED)',
-      'Scheduled Cleanup: scripts/cleanup_screenshots.py prunes expired screenshots according to SCREENSHOT_RETENTION_DAYS.',
-    ],
-    snippet: `curl -X POST http://127.0.0.1:5050/api/v1/scans \\
-  -H "Authorization: Bearer <TOKEN>" \\
-  -H "Content-Type: application/json" \\
-  -d '{"target_url":"https://your-site.com","mode":"deep","max_pages":8,"authorized_confirmed":true}'`,
-  },
+  {id:'scan',category:'Scanning',title:'Choose a scan',summary:'Enter a public HTTPS URL you have permission to test.',bullets:['Quick checks the source HTML of one page. Open Visual inspector for optional screenshots.','Deep checks the target and up to four directly linked pages. Only links present in the source HTML are discovered.','Deep automatically starts browser capture on the target page. The SEO results remain available if the browser fails.']},
+  {id:'visual',category:'Browser',title:'Inspect desktop and mobile',summary:'Open Visual inspector and switch between 1280 × 800 and 390 × 844 previews.',bullets:['Only same-origin GET resources load. External scripts, fonts and images may be missing.','Review overflow, viewport settings and visible samples of controls, images and text. Locate the first flagged element where available.','Private JPEGs expire after four days. Each account shares 10 MB across scans. Delete old previews to free space.','Browser capture is limited to eight attempts per account per day and a shared service quota.']},
+  {id:'seo',category:'SEO',title:'Search readiness and discovery',summary:'The score is the percentage of passing source HTML checks across audited pages.',bullets:['Review each page in SEO & discovery and copy the repair prompt. A pass does not guarantee indexing or rankings.','Generate robots.txt and llms.txt drafts from the report. Review exclusions and sitemap availability before publishing at the domain root.','Use access controls for private content. robots.txt is public.']},
+  {id:'compare',category:'Reports',title:'Verify a fix',summary:'Rescan the same URL after deploying your changes.',bullets:['Open Compare scans on the new report to select an earlier result from the project.','Review the old and new search checks and compare desktop images when both previews are available.','Performance & site map shows HTTP response timings and discovered links. Browser timings describe one run.']},
 ];
 
 export function DocsPage({ standalone = false }: { standalone?: boolean }) {
@@ -125,7 +53,7 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
             <Typography variant="h4">GhostQA Documentation</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            Guides for external Deep Scans, AI provider setup, fix prompts, security boundaries, and VPS deployment.
+            Learn how to scan a site, inspect mobile layouts and verify your changes.
           </Typography>
         </Box>
         <TextField
@@ -171,8 +99,8 @@ export function DocsPage({ standalone = false }: { standalone?: boolean }) {
                 {user ? 'Open Scan Workspace' : 'Start Scanning'}
               </Button>
               {user && (
-                <Button size="small" variant="outlined" component={RouterLink} to="/app/settings/ai">
-                  Configure AI Provider
+                <Button size="small" variant="outlined" component={RouterLink} to="/robots">
+                  Generate robots.txt
                 </Button>
               )}
             </Stack>

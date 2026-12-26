@@ -6,7 +6,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  Grid,
+  Paper,
   LinearProgress,
   Stack,
   TextField,
@@ -15,7 +15,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus } from 'lucide-react';
 import { Link as RouterLink } from 'react-router-dom';
-import { ScoreDisplay, StatusBadge } from '../components/SeverityBadge';
+import { StatusBadge } from '../components/SeverityBadge';
 import { apiRequest } from '../services/api';
 import type { Project } from '../types/api';
 
@@ -48,7 +48,8 @@ export function ProjectsPage() {
     onError: (err) => setError(err instanceof Error ? err.message : 'Failed to create project'),
   });
 
-  const projects = data?.projects || [];
+  const [filter,setFilter]=useState('');
+  const projects=(data?.projects||[]).filter(p=>(p.name+' '+p.base_url).toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>(b.latest_scan?.created_at||b.created_at).localeCompare(a.latest_scan?.created_at||a.created_at));
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
@@ -66,46 +67,20 @@ export function ProjectsPage() {
 
       {isLoading && <LinearProgress sx={{mb:2}}/>}
       {isError && <Alert severity="error" action={<Button onClick={()=>refetch()}>Retry</Button>}>Unable to load projects.</Alert>}
-      <Grid container spacing={2}>
-        {projects.map((p) => (
-          <Grid item xs={12} md={6} key={p.id}>
-            <Box
-              component={RouterLink}
-              to={`/app/projects/${p.id}`}
-              sx={{
-                display: 'block',
-                p: 2.5,
-                borderRadius: '8px',
-                bgcolor: 'background.paper',
-                border: '1px solid',
-                borderColor: 'divider',
-                textDecoration: 'none',
-                color: 'inherit',
-                '&:hover': { borderColor: 'text.secondary' },
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1 }}>
-                <Box sx={{ minWidth: 0, pr: 1 }}>
-                  <Typography variant="h6">{p.name}</Typography>
-                  <Typography noWrap className="mono" variant="caption" color="text.secondary">
-                    {p.base_url}
-                  </Typography>
-                </Box>
-                {p.latest_scan?.quality_score != null && <ScoreDisplay score={p.latest_scan.quality_score} />}
-              </Stack>
-              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1.5 }}>
-                {p.latest_scan ? <StatusBadge status={p.latest_scan.status} /> : <Typography variant="caption" color="text.secondary">No scans yet</Typography>}
-                {p.auth_profile?.enabled && (
-                  <Typography variant="caption" color="primary.main">
-                    Auth profile active
-                  </Typography>
-                )}
-              </Stack>
-            </Box>
-          </Grid>
-        ))}
-      </Grid>
-
+      <Paper sx={{borderRadius:2,overflow:'hidden'}}>
+        <Box sx={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:2,p:2,flexWrap:'wrap'}}>
+          <Typography fontWeight={600}>Websites · {projects.length}</Typography>
+          <TextField size="small" label="Filter projects" value={filter} onChange={e=>setFilter(e.target.value)}/>
+        </Box>
+        {projects.map(p=><Box key={p.id} sx={{borderTop:1,borderColor:'divider',display:'grid',alignItems:'center',gridTemplateColumns:{xs:'minmax(0,1fr) auto',md:'minmax(0,2fr) 1fr 1fr 116px'},p:2,gap:2,'&:hover':{bgcolor:'action.hover'}}}>
+          <Box component={RouterLink} to={'/app/projects/'+p.id} sx={{color:'inherit',textDecoration:'none',minWidth:0,'&:hover':{color:'primary.main'}}}>
+            <Typography noWrap fontWeight={600}>{p.name}</Typography><Typography noWrap variant="body2" color="text.secondary">{p.base_url}</Typography></Box>
+          <Box>{p.latest_scan?<StatusBadge status={p.latest_scan.status}/>: 'No scans'}</Box>
+          <Typography variant="body2" color="text.secondary">{p.latest_scan?new Date(p.latest_scan.created_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Awaiting first scan'}</Typography>
+          <Button component={RouterLink} to={p.latest_scan?'/app/scans/'+p.latest_scan.id:'/app/projects/'+p.id}>{p.latest_scan?'Latest scan':'Open project'} ↗</Button>
+        </Box>)}
+        {!isLoading&&!isError&&!projects.length&&<Typography sx={{p:3}}>{filter?'No matching projects.':'Add a website to organize its scans here.'}</Typography>}
+      </Paper>
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Create Website Project</DialogTitle>
         <DialogContent>

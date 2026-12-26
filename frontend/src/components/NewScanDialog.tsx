@@ -162,6 +162,7 @@ export function NewScanDialog({
               />
             )}
 
+            {htmlAudit && <Typography variant="body2" color="text.secondary">{mode==="deep"?"Checks up to five pages and automatically captures desktop and mobile previews of the target URL. Private previews expire after four days.":"Checks one page of source HTML. Screenshots are optional."}</Typography>}
             {mode === 'deep' && (
               <Grid container spacing={1.5}>
                 <Grid item xs={6}>

@@ -7,6 +7,7 @@ const schema=[
  'CREATE INDEX IF NOT EXISTS projects_owner ON projects(user_id)',
  'CREATE TABLE IF NOT EXISTS scans(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,project_id TEXT NOT NULL,created_at TEXT NOT NULL,data TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS captures (scan TEXT PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE, owner TEXT NOT NULL, expires INTEGER NOT NULL, jpeg BLOB NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS visual_reports (scan TEXT PRIMARY KEY REFERENCES captures(scan) ON DELETE CASCADE, split INTEGER NOT NULL, report TEXT NOT NULL)',
  'CREATE INDEX IF NOT EXISTS scans_owner ON scans(user_id,created_at)',
  'CREATE INDEX IF NOT EXISTS scans_project ON scans(project_id,user_id)',
  'CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL)',
@@ -112,6 +113,11 @@ export async function handle(request,env,context){
   const hydrateProject=async p=>{const s=parse(await first('SELECT data FROM scans WHERE user_id=? AND project_id=? ORDER BY created_at DESC LIMIT 1',owner,p.id));return {...p,latest_scan:s?scanSummary(s):null};};
   const saveProject=async p=>run('INSERT INTO projects(id,user_id,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',p.id,owner,JSON.stringify(p));
   const saveScan=async s=>run('INSERT INTO scans(id,user_id,project_id,created_at,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE user_id=excluded.user_id',s.id,owner,s.project_id,s.created_at,JSON.stringify(s));
+  async function render(id){
+      await limit('capture:'+owner,8,86400000);
+      await limit('capture-global',28,86400000);
+      return await env.RENDERER.fetch('https://renderer.internal/capture',{method:'POST',body:JSON.stringify({id,owner})});
+  }
   async function createScan(b,baseline=null){
     if(b.authorized_confirmed!==true&&!baseline)fail('Confirm permission to audit this website.',403);
     if(b.authenticated_mode||b.mode==='journey')fail('Cloudflare public HTML audits do not support authenticated or journey testing yet.',501);
@@ -121,7 +127,7 @@ export async function handle(request,env,context){
     if(b.project_id&&!project)fail('Project not found.',404);
     if(project&&new URL(project.base_url).origin!==site.origin)fail('Target must match the project origin.');
     if(!project){const candidates=(await rows('SELECT data FROM projects WHERE user_id=? LIMIT 100',owner)).map(parse);project=candidates.find(p=>p.base_url===site.origin);if(!project){project=projectData({},site);await saveProject(project);}}
-    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['Cloudflare public HTML audit: JavaScript is not executed. Screenshots are available separately on demand. Visual QA, browser lab timings, AI and authenticated actions are unavailable.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
+    const created=now(),id=uuid(),scan={id,project_id:project.id,baseline_scan_id:baseline?.id||null,target_url:site.href,mode,status:'running',authenticated_mode:false,journey_prompt:'',quality_score:null,pages_discovered:0,pages_tested:0,checks_completed:0,issues_count:0,critical_count:0,ai_tokens_used:0,error_message:'',started_at:created,completed_at:null,created_at:created,devices:[],config:{audit_type:'http_html'},score_breakdown:{methodology:'No overall quality score: browser layout, accessibility and runtime checks are not measured by the HTML audit.'},summary:{},performance_summary:{measurement_type:'HTTP response timing only'},limitations:['SEO uses source HTML. Browser previews load same-origin GET resources only. External fonts, images and scripts may be missing.','Deep scan inspects up to five linked pages, one link level. It does not establish search engine ranking or indexing coverage.'],journey_plan:[],journey_results:[],pages:[],screenshots:[],issues:[],events:[]};
     await saveScan(scan);
     const job=async()=>{
       try{
@@ -133,8 +139,18 @@ export async function handle(request,env,context){
         scan.limitations.push(...audit.errors);scan.status='completed';
       }catch(e){scan.status='failed';scan.error_message=text(e.message,300)||'Audit failed.';}
       scan.completed_at=now();scan.events=[{seq:1,event_type:scan.status,message:scan.status==='completed'?'Public HTML audit completed.':scan.error_message,payload:{},created_at:scan.completed_at}];
+      const auto=mode==='deep'&&env.RENDERER&&scan.status==='completed';
+      if(auto)scan.config.renderState='pending';
       // A cancelled/deleted job cannot resurrect or overwrite the user's state.
-      await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(scan),id,owner);
+      const saved=await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(scan),id,owner);
+      if(auto&&saved.meta?.changes){
+        let state='ready';
+        try{
+          const result=await render(id);
+          if(!result.ok)state=(await result.json()).error||'Capture failed.';
+        }catch(e){state=e.status===429?'Daily capture limit reached.':'Browser unavailable. Retry capture.'}
+        await run("UPDATE scans SET data=json_set(data,'$.config.renderState',?) WHERE id=? AND user_id=?",state,id,owner);
+      }
     };
     context.waitUntil(job().catch(()=>{}));return json({scan:scanSummary(scan)},201);
   }
@@ -176,23 +192,26 @@ export async function handle(request,env,context){
     if(s.status==='running'&&Date.now()-Date.parse(s.created_at)>90000){s.status='failed';s.error_message='Audit timed out; try again.';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}
     if(sub==='capture'&&method==='POST'){
       if(!env.RENDERER||s.status!=='completed')return error('A completed audit and renderer are required.',409);
-      await limit('capture:'+owner,8,86400000);
-      await limit('capture-global',28,86400000);
-      const response=await env.RENDERER.fetch('https://renderer.internal/capture',{method:'POST',body:JSON.stringify({id,owner})});
+      const response=await render(id);
       return json(await response.json(),response.status);
     }
     if(sub==='capture'&&method==='GET'){
-      const shot=await first('SELECT jpeg FROM captures WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      const shot=await first('SELECT jpeg,split FROM captures LEFT JOIN visual_reports USING(scan) WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
       if(!shot)return error('Capture unavailable or expired.',404);
-      return new Response(new Uint8Array(shot.jpeg),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+      const mobile=u.searchParams.get('device')==='mobile';
+      if(mobile&&!shot.split)return error('Mobile capture unavailable.',404);
+      const bytes=new Uint8Array(shot.jpeg);
+      return new Response(mobile?bytes.subarray(shot.split):bytes.subarray(0,shot.split||bytes.length),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
     }
     if(sub==='capture'&&method==='DELETE'){
       await run('DELETE FROM captures WHERE scan=? AND owner=?',id,owner);
       return json({ok:true});
     }
     if(!sub&&method==='GET'){
-      const shot=await first('SELECT expires,length(jpeg) bytes FROM captures WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      const shot=await first('SELECT expires,length(jpeg) bytes,report FROM captures LEFT JOIN visual_reports USING(scan) WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
       const usage=await first('SELECT COALESCE(SUM(length(jpeg)),0) bytes FROM captures WHERE owner=? AND expires>?',owner,Date.now());
+      if(shot?.report)shot.report=JSON.parse(shot.report);
+      if(s.config?.renderState==='pending'&&(shot||Date.now()-Date.parse(s.completed_at)>40000))s.config.renderState=shot?'ready':'Capture timed out. Retry capture.';
       s.config={...s.config,renderer:!!env.RENDERER,storage:usage.bytes,capture:shot||null};
       return json({scan:s});
     }

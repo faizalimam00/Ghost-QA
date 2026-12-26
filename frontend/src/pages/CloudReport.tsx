@@ -1,0 +1,97 @@
+import {useState} from 'react';
+import {Alert,Box,Button,LinearProgress,MenuItem,Paper,Stack,Tab,Tabs,TextField,Typography} from '@mui/material';
+import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
+import {Link,useNavigate} from 'react-router-dom';
+import {apiRequest} from '../services/api';
+import {SeoReport} from '../components/SeoReport';
+import type {ScanDetail,ScanSummary} from '../types/api';
+
+type Finding={name:string;pass:boolean;detail:string;fix:string;rect?:Record<string,number>};
+type Device='desktop'|'mobile';
+type Shot={expires:number;report?:Record<Device,{dom:number;checks:Finding[];width:number;height:number}>};
+function checks(s:ScanDetail){
+ return s.pages.flatMap(p=>((p.dom_summary.seo as {checks?:{name:string;status:string}[]})?.checks||[]).map(c=>({...c,url:p.url})));
+}
+function score(values:boolean[]){
+ return values.length?Math.round(100*values.filter(Boolean).length/values.length)+'%':'—';
+}
+const row={display:'flex',alignItems:'center',gap:1.5,flexWrap:'wrap',justifyContent:'space-between'};
+export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}){
+ const [tab,setTab]=useState(scan.mode==='deep'||scan.config.capture?0:3);
+ const [device,setDevice]=useState<Device>('desktop');
+ const [selected,select]=useState('');
+ const [message,notify]=useState('');
+ const [baseline,setBaseline]=useState('');
+ const client=useQueryClient(),navigate=useNavigate();
+ const path='/api/v1/scans/'+scan.id;
+ const shot=scan.config.capture as Shot|null;
+ const state=String(scan.config.renderState||'');
+ const action=useMutation({mutationFn:()=>apiRequest(path+'/capture',{method:shot?'DELETE':'POST'}),onSuccess:async()=>{
+   setDevice('desktop');select('');notify('');
+   await Promise.all(['scan-detail','dashboard-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
+ }});
+ const rescan=useMutation({mutationFn:()=>apiRequest<{scan:ScanSummary}>(path+'/rescan',{method:'POST'}),onSuccess:r=>navigate('/app/scans/'+r.scan.id)});
+ const candidates=others.filter(s=>s.target_url===scan.target_url&&s.created_at<scan.created_at);
+ const id=baseline||candidates[0]?.id;
+ const previous=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:tab===2&&!!id});
+ const old=previous.data?.scan;
+ const current=checks(scan);
+ const before=old?checks(old):[];
+ const metrics=shot?.report?.[device];
+ const items=metrics?.checks||[];
+ const rect=items.find(i=>i.name===selected)?.rect;
+ const image=path+'/capture?device='+device+'&v='+shot?.expires;
+ const waiting=state==='pending'||action.isPending;
+ const copy=async()=>{
+   const lines=(['desktop','mobile'] as const).flatMap(d=>shot?.report?.[d].checks.filter(c=>!c.pass).map(c=>d+' — '+c.name+' · '+c.detail+'. '+c.fix)||[]);
+   try{await navigator.clipboard.writeText(['Verify these visual findings on '+scan.target_url+' at 1280×800 and 390×844. Fix confirmed issues and test both widths.',...lines].join('\n'));notify('Repair prompt copied.')}catch{notify('Clipboard unavailable. Select the findings below.')}
+ };
+ if(scan.status!=='completed')return <Stack spacing={2}><Typography variant="h5">{scan.target_url}</Typography>
+ {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button onClick={async()=>{await apiRequest(path+'/cancel',{method:'POST'});client.invalidateQueries({queryKey:['scan-detail',scan.id]})}}>Cancel scan</Button></>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
+ <Button component={Link} to="/app/scans">Scan history</Button></Stack>;
+ return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
+ <Box sx={row}><Box><Typography variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
+ <Box sx={row}><Button href={path+'/export/html'}>HTML</Button><Button href={path+'/export/json'}>JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
+ {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
+ <Paper sx={{display:'grid',gridTemplateColumns:{xs:'1fr 1fr',md:'repeat(4,1fr)'},p:2.5,gap:2}}>
+ {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
+ <Tabs variant="scrollable" allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
+ {['Visual inspector','Performance & site map','Compare scans','SEO & discovery'].map(l=><Tab key={l} label={l}/>)}</Tabs>
+ {waiting&&<><LinearProgress/><Typography role="status">{shot?'Updating storage…':'Capturing desktop and mobile previews…'}</Typography></>}
+ {tab===0&&<>
+ {action.error&&<Alert severity="error">{action.error.message}</Alert>}
+ {!shot&&!waiting&&<Alert severity="info">{!scan.config.renderer?'Browser rendering is unavailable.':state&&state!=='ready'?state:'No current preview. Capture both screen sizes to inspect this page.'}</Alert>}
+ {shot&&<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'minmax(0,1fr) 330px'},gap:2}}>
+ <Paper sx={{p:2,minWidth:0}}><Box sx={{...row,mb:2}}>
+ <Box>{(['desktop','mobile'] as const).filter(d=>shot.report||d==='desktop').map(d=><Button key={d} variant={device===d?'contained':'text'} onClick={()=>{setDevice(d);select('')}}>{d==='desktop'?'Desktop':'Mobile'}</Button>)}</Box>
+ <Button href={image} download={'ghostqa-'+device+'.jpg'}>Download JPEG</Button></Box>
+ <Box sx={{position:'relative',overflow:'hidden',maxWidth:device==='mobile'?320:1280,mx:'auto',border:1,borderColor:'divider'}}>
+ <img key={image} src={image} alt={device+' preview of '+scan.target_url} style={{width:'100%',display:'block'}} onError={()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})}/>
+ {rect&&<Box sx={{position:'absolute',outline:'3px solid #f05222',background:'#ff870033',...Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,v+'%']))}}/>}</Box>
+ <Typography variant="body2" color="text.secondary" sx={{mt:2}}>{device==='mobile'?'390 × 844':'1280 × 800'} · Third-party resources blocked. Only the first screen of the target URL is captured.</Typography></Paper>
+ <Paper sx={{p:2}}><Typography variant="h6">Layout checks</Typography>
+ {!metrics&&<Typography>This older preview has no measurements. Delete it and capture again to check both widths.</Typography>}
+ {items.map(c=><Box key={c.name} sx={{py:1.5,borderBottom:1,borderColor:'divider'}}><Box sx={row}><b>{c.name}</b><Typography variant="body2" color={c.pass?'success.main':'warning.main'}>{c.pass?'Pass':'Review'}</Typography></Box>
+ <Typography variant="body2" color="text.secondary">{c.detail}</Typography>{!c.pass&&<Typography variant="body2">{c.fix}</Typography>}
+ {c.rect&&<Button size="small" onClick={()=>select(selected===c.name?'':c.name)}>{selected===c.name?'Hide highlight':'Locate first example'}</Button>}</Box>)}
+ {metrics&&<Button onClick={copy}>Copy visual QA prompt</Button>}<Typography role="status" variant="body2">{message}</Typography></Paper></Box>}
+ <Box sx={row}><Typography variant="body2">{(Number(scan.config.storage||0)/1e6).toFixed(2)} / 10 MB · {shot?'Expires '+new Date(shot.expires).toLocaleString():'Private previews expire in four days'}</Typography>
+ {!!scan.config.renderer&&<Button disabled={waiting} color={shot?'error':'primary'} variant="outlined" onClick={()=>{if(!shot||window.confirm('Delete this scan’s saved previews?'))action.mutate()}}>{shot?'Delete previews':'Capture screenshots'}</Button>}</Box></>}
+ {tab===1&&<Paper sx={{p:3}}><Typography variant="h6">Navigation timing</Typography>
+ <Typography>HTTP timings measure the response to the audit request. Browser timings measure DOMContentLoaded on a single run.</Typography>
+ {shot?.report&&<Typography sx={{my:2}}>Desktop {shot.report.desktop.dom} ms · Mobile {shot.report.mobile.dom} ms</Typography>}
+ <Typography variant="h6" sx={{mt:3}}>Site map · {scan.pages_discovered} discovered</Typography>
+ {scan.pages.map(p=><Box key={p.id} sx={{py:2,borderBottom:1,borderColor:'divider'}}><Box sx={row}><b>{p.title||p.url}</b><span>HTTP {p.status_code} · {p.load_time_ms} ms</span></Box>
+ {p.title&&<Typography variant="body2">{p.url}</Typography>}
+ {!!p.internal_links?.length&&<details><summary>{p.internal_links.length} internal links</summary>{p.internal_links.map((l,i)=><div key={i}>{l.url}</div>)}</details>}</Box>)}
+ {scan.limitations.map((l,i)=><Typography key={i} variant="body2" color="text.secondary" sx={{mt:2}}>{l}</Typography>)}</Paper>}
+ {tab===2&&(!id?<Alert severity="info">Rescan this URL to compare results in the new report.</Alert>:<>
+ <TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
+ {previous.isLoading&&<LinearProgress/>}{previous.isError&&<Alert severity="error">Earlier report unavailable.</Alert>}
+ {old&&<Paper sx={{p:2}}><Typography variant="h6">Search checks · earlier → current</Typography>
+ {current.map(c=>{const prior=before.find(b=>b.name===c.name&&b.url===c.url);return <Box key={c.url+c.name} sx={{...row,py:1,borderBottom:1,borderColor:'divider'}}><Box>{c.name}<Typography variant="caption" display="block">{c.url}</Typography></Box><Typography color={!prior||prior.status===c.status?'text.secondary':c.status==='pass'?'success.main':'warning.main'}>{prior?.status||'Unchecked'} → {c.status}</Typography></Box>})}
+ {!!old.config.capture&&shot&&<Box sx={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:1,mt:2}}>{[old,scan].map(s=><img key={s.id} width="100%" alt={s===old?'Earlier desktop':'Current desktop'} src={'/api/v1/scans/'+s.id+'/capture'}/>)}</Box>}</Paper>}</>)}
+ {tab===3&&<SeoReport scan={scan}/>}
+ <Typography variant="caption" color="text.secondary">Scores are the percentage of applicable checks passed. Search readiness uses source HTML across audited pages. Mobile uses the target page’s viewport and sampled visible elements. These checks cannot predict rankings.</Typography>
+ </Stack>
+}

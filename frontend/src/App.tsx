@@ -1,3 +1,4 @@
+import {RobotsPage} from './pages/RobotsPage';
 import { Component, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, CssBaseline, LinearProgress, ThemeProvider, Typography } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -103,6 +104,7 @@ export function App() {
                   <Route path="/" element={<LandingPage />} />
                   <Route path="/api-reference" element={<ApiReferencePage standalone />} />
                   <Route path="/pricing" element={<PricingPage />} />
+                  <Route path="/robots" element={<RobotsPage standalone />} />
                   <Route path="/docs" element={<DocsPage standalone />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
@@ -121,6 +123,7 @@ export function App() {
                     <Route path="scans/:scanId" element={<ScanDetailPage />} />
                     <Route path="lab" element={<TestingLabPage />} />
                     <Route path="seo" element={<SeoPage />} />
+                    <Route path="robots" element={<RobotsPage />} />
                     <Route path="api-reference" element={<ApiReferencePage />} />
                     <Route path="docs" element={<DocsPage />} />
                     <Route path="settings/ai" element={<AISettingsPage />} />

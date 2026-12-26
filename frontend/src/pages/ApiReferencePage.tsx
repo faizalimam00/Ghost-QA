@@ -5,7 +5,7 @@ const groups: Record<string, string[][]> = {
   Authentication: [['POST','/auth/register','Create an account; name, email, password.'],['POST','/auth/login','Sign in; returns access_token and sets session cookies.'],['GET','/auth/session','Check authenticated session.'],['POST','/auth/logout','Revoke session and clear cookies.']],
   Projects: [['GET','/projects','List owned projects.'],['POST','/projects','Create a project.'],['GET','/projects/:projectId','Get project details.']],
   Scans: [['GET','/scans','List recent scans.'],['POST','/scans','Start an authorized public HTTPS audit in quick or deep mode.'],['GET','/scans/:scanId','Read SEO observations and capture storage usage.'],['POST','/scans/:scanId/cancel','Cancel a running audit.'],['POST','/scans/:scanId/rescan','Run the audit again.'],['GET','/scans/:scanId/stream','Read progress events.']],
-  Screenshots: [['POST','/scans/:scanId/capture','Capture the completed audit URL at 1280 × 800. One JPEG per scan, 10 MB per account.'],['GET','/scans/:scanId/capture','Retrieve your private image before it expires after four days.'],['DELETE','/scans/:scanId/capture','Remove the image immediately.']],
+  Screenshots: [['POST','/scans/:scanId/capture','Deep scans automatically capture the target. POST for manual capture. Desktop and mobile JPEGs share a 10 MB account limit.'],['GET','/scans/:scanId/capture','Desktop by default. Append ?device=mobile for mobile. Both expire after four days.'],['DELETE','/scans/:scanId/capture','Remove the image immediately.']],
 };
 export function ApiReferencePage({standalone=false}:{standalone?:boolean}) {
   return <Container maxWidth="lg" sx={{py:standalone?4:0,px:standalone?2:0}}><Stack spacing={3}>
