@@ -9,7 +9,7 @@ import {useAppStore} from '../stores/appStore';
 import {GhostLogo} from '../components/GhostLogo';
 import './studio.css';
 gsap.registerPlugin(ScrollTrigger);
-const Sculpture=lazy(()=>import('../components/Sculpture'));
+const Sculpture=lazy(()=>import('../components/Sculpture').catch(()=>({default:()=><></>})));
 const email='business@superagento.in';
 export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main></div>}
 const chapters=[

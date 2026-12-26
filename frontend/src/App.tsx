@@ -12,8 +12,7 @@ import { useAppStore } from './stores/appStore';
 import { createGhostTheme } from './theme/theme';
 import type { User } from './types/api';
 
-const LandingPage=lazy(()=>import('./pages/LandingPage').then(m=>({default:m.LandingPage})));
-const PricingPage=lazy(()=>import('./pages/LandingPage').then(m=>({default:m.PricingPage})));
+import {LandingPage, PricingPage} from './pages/LandingPage';
 const LoginPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.LoginPage})));
 const RegisterPage=lazy(()=>import('./pages/AuthPages').then(m=>({default:m.RegisterPage})));
 const RobotsPage=lazy(()=>import('./pages/RobotsPage').then(m=>({default:m.RobotsPage})));
