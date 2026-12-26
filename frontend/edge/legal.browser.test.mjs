@@ -27,7 +27,7 @@ test('public legal pages are responsive, readable and cross-linked',async t=>{
   assert.equal(await page.locator('h1').innerText(),labels[i]);
   assert.equal(await page.locator('nav.related a[aria-current="page"]').getAttribute('href'),'/'+policy);
   assert.equal(await page.locator('nav.related a').count(),3);
-  assert.equal(await page.locator('a[href="mailto:contact@flazetech.in"]').count()>=2,true);
+  assert.equal(await page.locator('a[href="mailto:faizalimam001@gmail.com"]').count()>=2,true);
   assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('nav.toc a')).every(a=>document.querySelector(a.hash))),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   for(const width of [390,320]){

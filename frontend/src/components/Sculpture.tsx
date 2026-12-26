@@ -129,16 +129,16 @@ export default function Sculpture({progress}:{progress:{current:number}}){
   let frame=0,visible=false,last=0,px=0,py=0;
   const resize=new ResizeObserver(()=>{
    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.45,1800/Math.max(w,h)));
+   renderer.setPixelRatio(Math.min(devicePixelRatio,w<900?1:1.45,1800/Math.max(w,h)));
    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   });resize.observe(canvas);
   const pointer=(e:PointerEvent)=>{px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5};
   function draw(now:number){
    if(!visible||document.hidden)return;
-   frame=requestAnimationFrame(draw);if(now-last<32)return;last=now;
+   frame=requestAnimationFrame(draw);if(now-last<(canvas.clientWidth<900?40:32))return;last=now;
    const t=now*.001,p=progress.current,phase=Math.PI*p;
    const drift=Math.cos(phase),dive=1-drift*drift;
-   const compact=canvas.clientWidth<=760,aspect=camera.aspect;
+   const compact=canvas.clientWidth<900,aspect=camera.aspect;
    const dusk=T.MathUtils.smoothstep(p,2.13,2.95);
    (scene.background as T.Color).copy(sky).lerp(night,dusk);
    scene.fog!.color.copy(scene.background as T.Color);
