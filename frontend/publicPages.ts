@@ -4,7 +4,7 @@ const pages=[
  ['docs','Scanning guides','GhostQA documentation','Learn how to run a scan, review browser previews, interpret quality checks and verify fixes against a previous release.'],
  ['api-reference','API reference','GhostQA API reference','Use the GhostQA REST API to create projects, schedule a scan from your deployment workflow and export its findings.'],
  ['robots','robots.txt generator','Generate a robots.txt file','Create crawl rules for a public site and include your sitemap. Review the file before publishing it at the domain root.'],
- ['pricing','Pricing','Contact us at business@superagento.in','Contact the GhostQA team at business@superagento.in for pricing.']
+ ['pricing','Pricing','Contact us at contact@flazetech.in','Contact the GhostQA team at contact@flazetech.in for pricing.']
 ];
 // Build snapshots from the final Vite entry so every route shares the same hashed scripts.
 export function publicPages():Plugin{

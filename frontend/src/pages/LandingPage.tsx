@@ -10,8 +10,8 @@ import {GhostLogo} from '../components/GhostLogo';
 import './studio.css';
 gsap.registerPlugin(ScrollTrigger);
 const Sculpture=lazy(()=>import('../components/Sculpture').catch(()=>({default:()=><></>})));
-const email='business@superagento.in';
-export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main></div>}
+const email='contact@flazetech.in';
+export function PricingPage(){return <div className="studio"><Header/><main className="gPrice"><h1>Contact us at</h1><a href={'mailto:'+email}>{email}<ArrowUpRight/></a></main><footer className="gWrap gEnd"><span>© 2026 GhostQA</span><nav className="gPolicyLinks" aria-label="Legal"><a href="/privacy-policy">Privacy Policy</a><a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/refund-policy">Refund &amp; Cancellation</a></nav></footer></div>}
 const chapters=[
  {id:'why',tag:'About GhostQA',title:'One site, two screens.',detail:'We built GhostQA for people who ship their own sites. Deep Scan captures the first screen at desktop and phone widths, then flags layout problems you can inspect.',icon:Smartphone,link:'#product',label:'Explore a real report'},
  {id:'source',tag:'Search readiness',title:'See the source.',detail:'A heading can appear in the browser and still be missing from the source. Check titles, headings and canonical URLs across up to 20 eligible discovered pages.',icon:ScanLine,link:'/robots',label:'Generate robots.txt'},
@@ -156,8 +156,8 @@ export function LandingPage(){
  <div className="gOrbit" aria-hidden>{Array.from({length:9},(_,i)=><i key={i} style={{transform:'rotate('+i*20+'deg) translateX('+i*4+'%)'}}/>)}<img src="/ghost.svg" loading="lazy" alt=""/></div></section>
  <div className="gWrap"><nav aria-label="Footer" className="gFoot">
  <div><GhostLogo/><a href={'mailto:'+email}>{email}</a></div>
- <div><b>Product</b><a href="#product">Scan report</a><a href="#why">About us</a><a href="/privacy-policy">Privacy policy</a><Link to="/pricing">Pricing</Link></div>
+ <div><b>Product</b><a href="#product">Scan report</a><a href="#why">About us</a><Link to="/pricing">Pricing</Link></div>
  <div><b>Tools</b><Link to="/robots">robots.txt generator</Link><Link to="/app/seo">SEO &amp; discovery</Link><Link to="/app/scans">Scan history</Link></div>
- <div><b>Resources</b><Link to="/docs">Documentation</Link><Link to="/api-reference">API reference</Link><a href="#faq">FAQ</a><a href={'mailto:'+email}>Contact us</a></div></nav>
+ <div><b>Resources</b><Link to="/docs">Documentation</Link><Link to="/api-reference">API reference</Link><a href="#faq">FAQ</a><a href={'mailto:'+email}>Contact us</a></div><div><b>Legal</b><a href="/privacy-policy">Privacy Policy</a><a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/refund-policy">Refund &amp; Cancellation</a></div></nav>
  <div className="gEnd">© 2026 GhostQA <a href="#top" onClick={e=>{e.preventDefault();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}}>Back to top <ArrowUp size={16}/></a></div></div></footer></div>
 }

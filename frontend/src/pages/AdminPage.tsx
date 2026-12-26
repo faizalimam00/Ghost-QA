@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import { Activity, CreditCard, FolderKanban, KeyRound, Mail, RefreshCw, ShieldCheck, Users, UserRoundCheck } from 'lucide-react';
+import { Activity, CreditCard, FolderKanban, KeyRound, RefreshCw, ShieldCheck, Users, UserRoundCheck } from 'lucide-react';
 import { useAppStore } from '../stores/appStore';
 import { apiRequest } from '../services/api';
 
-type Overview={metrics:Record<string,number>;billing:{connected:boolean};email_delivery:{connected:boolean}};
+type Overview={metrics:Record<string,number>;billing:{connected:boolean}};
 type Member={id:string;email:string;name:string;created_at:string;last_login:string|null;provider:string;role:string;scans:number;projects:number};
 type Directory={users:Member[];total:number;offset:number;limit:number};
 const number=(n:number)=>n.toLocaleString();
@@ -31,9 +31,8 @@ export function AdminPage(){
   {metrics&&<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(2,1fr)',lg:'repeat(3,1fr)'},gap:2}}>
     {cards.map(({label,key,Icon,sub})=><Paper key={key} variant="outlined" sx={{p:2.5,borderRadius:3}}><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography color="text.secondary" variant="body2">{label}</Typography><Box sx={{color:'primary.main',bgcolor:'action.hover',p:1,borderRadius:2,display:'flex'}}><Icon size={19}/></Box></Stack><Typography variant="h3" sx={{fontWeight:750,mt:1,mb:.5,fontVariantNumeric:'tabular-nums'}}>{number(metrics[key])}</Typography><Typography variant="caption" color="text.secondary">{sub}</Typography></Paper>)}
   </Box>}
-  {overview.data&&<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'1fr 1fr'},gap:2}}>
+  {overview.data&&<Box>
    <Paper variant="outlined" sx={{p:2.5,borderRadius:3}}><Stack direction="row" spacing={1.5} alignItems="center"><CreditCard size={21}/><Typography variant="h6">Transactions</Typography><Chip size="small" label="Not connected"/></Stack><Typography variant="body2" color="text.secondary" sx={{mt:1}}>GhostQA has no payment provider connected. Revenue, refunds and transaction history cannot be reported yet.</Typography></Paper>
-   <Paper variant="outlined" sx={{p:2.5,borderRadius:3}}><Stack direction="row" spacing={1.5} alignItems="center"><Mail size={21}/><Typography variant="h6">Email delivery</Typography><Chip size="small" label="Not connected"/></Stack><Typography variant="body2" color="text.secondary" sx={{mt:1}}>Registered email addresses are in the directory below. No outbound email provider is connected.</Typography></Paper>
   </Box>}
   <Paper variant="outlined" sx={{borderRadius:3,overflow:'hidden'}}>
    <Stack sx={{p:2.5}} direction={{xs:'column',md:'row'}} justifyContent="space-between" alignItems={{md:'center'}} spacing={2}><Box><Typography variant="h6">User directory</Typography><Typography variant="body2" color="text.secondary">{directory.data?number(directory.data.total)+' matching accounts':'Find and review registered accounts'}</Typography></Box><TextField label="Search name or email" size="small" value={input} onChange={e=>setInput(e.target.value)} sx={{minWidth:{md:280}}}/></Stack>
