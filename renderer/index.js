@@ -28,9 +28,17 @@ export default {
      const page=await browser.newPage();
      await page.setViewport({width:1280,height:800,deviceScaleFactor:1});
      await page.setRequestInterception(true);
+     // Persist counts only. Keep console text, stack traces and request URLs out of reports.
+     const runtime={exceptions:0,consoleErrors:0,requests:0,blocked:0,failed:0,httpErrors:0};
+     const permitted=new WeakSet();
+     page.on('pageerror',()=>runtime.exceptions++);
+     page.on('console',message=>{if(message.type()==='error')runtime.consoleErrors++});
+     page.on('requestfailed',request=>{if(permitted.has(request))runtime.failed++});
+     page.on('response',response=>{if(permitted.has(response.request())&&response.status()>=400)runtime.httpErrors++});
      page.on('request',r=>{
        let ok=false;
        try{const url=normalizeTarget(r.url());ok=url.origin===site.origin&&r.method()==='GET'&&(!r.isNavigationRequest()||r.frame()===page.mainFrame());}catch{}
+       if(ok){runtime.requests++;permitted.add(r)}else runtime.blocked++;
        (ok?r.continue():r.abort()).catch(()=>{});
      });
      stage='desktop navigation';
@@ -83,7 +91,7 @@ export default {
      const mobile=await inspect(true);
      const jpeg=new Uint8Array(desktop.bytes.length+mobile.bytes.length);
      jpeg.set(desktop.bytes);jpeg.set(mobile.bytes,desktop.bytes.length);
-     const report=JSON.stringify({desktop:desktop.metrics,mobile:mobile.metrics});
+     const report=JSON.stringify({desktop:desktop.metrics,mobile:mobile.metrics,runtime});
      stage='saving screenshots';
      const expires=Date.now()+4*86400000;
      // A single SQLite statement serializes the quota check with the write.

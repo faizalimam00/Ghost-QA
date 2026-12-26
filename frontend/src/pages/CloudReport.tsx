@@ -1,3 +1,5 @@
+import {QualityReport,QualityChanges} from '../components/QualityReport';
+import {VisualChanges} from '../components/VisualChanges';
 import {useState} from 'react';
 import {Alert,Box,Button,LinearProgress,MenuItem,Paper,Stack,Tab,Tabs,TextField,Typography} from '@mui/material';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
@@ -6,9 +8,10 @@ import {apiRequest} from '../services/api';
 import {SeoReport} from '../components/SeoReport';
 import type {ScanDetail,ScanSummary} from '../types/api';
 
+type ResultStatus={status:string};
 type Finding={name:string;pass:boolean;detail:string;fix:string;rect?:Record<string,number>};
 type Device='desktop'|'mobile';
-type Shot={expires:number;report?:Record<Device,{dom:number;checks:Finding[];width:number;height:number}>};
+type Shot={expires:number;report?:{runtime?:Record<string,number>}&Record<Device,{dom:number;checks:Finding[];width:number;height:number}>};
 function checks(s:ScanDetail){
  return s.pages.flatMap(p=>((p.dom_summary.seo as {checks?:{name:string;status:string}[]})?.checks||[]).map(c=>({...c,url:p.url})));
 }
@@ -25,6 +28,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  const client=useQueryClient(),navigate=useNavigate();
  const path='/api/v1/scans/'+scan.id;
  const shot=scan.config.capture as Shot|null;
+ const runtime=shot?.report?.runtime;
  const state=String(scan.config.renderState||'');
  const action=useMutation({mutationFn:()=>apiRequest(path+'/capture',{method:shot?'DELETE':'POST'}),onSuccess:async()=>{
    setDevice('desktop');select('');notify('');
@@ -32,7 +36,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  }});
  const rescan=useMutation({mutationFn:()=>apiRequest<{scan:ScanSummary}>(path+'/rescan',{method:'POST'}),onSuccess:r=>navigate('/app/scans/'+r.scan.id)});
  const candidates=others.filter(s=>s.target_url===scan.target_url&&s.created_at<scan.created_at);
- const id=baseline||candidates[0]?.id;
+ const id=baseline||candidates.find(s=>s.id===scan.baseline_scan_id)?.id||candidates[0]?.id;
  const previous=useQuery({queryKey:['scan-detail',id],queryFn:()=>apiRequest<{scan:ScanDetail}>('/api/v1/scans/'+id),enabled:tab===2&&!!id});
  const old=previous.data?.scan;
  const current=checks(scan);
@@ -55,8 +59,9 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
  <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
  {Object.entries({'Search readiness':score(current.map(c=>c.status==='pass')),'Mobile checks passed':score(shot?.report?.mobile.checks.map(c=>c.pass)||[]),'Pages checked':scan.pages.length,'SEO items to review':current.filter(c=>c.status==='review').length}).map(([k,v])=><Box key={k}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="h5">{v}</Typography></Box>)}</Paper>
- <Tabs variant="scrollable" allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
- {['Visual inspector','Performance & site map','Compare scans','SEO & discovery'].map(l=><Tab key={l} label={l}/>)}</Tabs>
+ {scan.pages.some(p=>p.dom_summary.quality!=null)&&tab!==4&&<Box sx={row}><Typography variant="body2">Source quality · {scan.pages.flatMap(p=>(p.dom_summary.quality||[]) as ResultStatus[]).filter(c=>c.status==='review').length} to review</Typography><Button onClick={()=>setTab(4)}>View quality checks</Button></Box>}
+ <Tabs variant="scrollable"  allowScrollButtonsMobile value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:1,borderColor:'divider'}}>
+ {['Visual inspector','Performance & site map','Compare scans','SEO & discovery','Quality checks'].map(l=><Tab key={l} label={l}/>)}</Tabs>
  {waiting&&<><LinearProgress/><Typography role="status">{shot?'Updating storage…':'Capturing desktop and mobile previews…'}</Typography></>}
  {tab===0&&<>
  {action.error&&<Alert severity="error">{action.error.message}</Alert>}
@@ -77,7 +82,11 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {metrics&&<Button onClick={copy}>Copy visual QA prompt</Button>}<Typography role="status" variant="body2">{message}</Typography></Paper></Box>}
  <Box sx={row}><Typography variant="body2">{(Number(scan.config.storage||0)/1e6).toFixed(2)} / 10 MB · {shot?'Expires '+new Date(shot.expires).toLocaleString():'Private previews expire in four days'}</Typography>
  {!!scan.config.renderer&&<Button disabled={waiting} color={shot?'error':'primary'} variant="outlined" onClick={()=>{if(!shot||window.confirm('Delete this scan’s saved previews?'))action.mutate()}}>{shot?'Delete previews':'Capture screenshots'}</Button>}</Box></>}
- {tab===1&&<Paper sx={{p:3}}><Typography variant="h6">Navigation timing</Typography>
+ {tab===4&&<QualityReport scan={scan}/>}
+ {tab===1&&<Paper sx={{p:3}}>
+ {runtime&&<Box sx={{mb:3}}><Typography variant="h6">Browser diagnostics</Typography>
+ <Typography variant="body2">Counts cover one Chromium session at both widths. Intentional blocks can cause console errors. No log messages are stored.</Typography>
+ <Box sx={{...row,mt:2}}>{Object.entries({exceptions:'Page exceptions',consoleErrors:'Console errors',requests:'Allowed requests',blocked:'Blocked by policy',failed:'Network failures',httpErrors:'HTTP errors'}).map(([key,label])=><Box key={key}><Typography variant="body2">{label}</Typography><b>{runtime[key]}</b></Box>)}</Box></Box>}<Typography variant="h6">Navigation timing</Typography>
  <Typography>HTTP timings measure the response to the audit request. Browser timings measure DOMContentLoaded on a single run.</Typography>
  {shot?.report&&<Typography sx={{my:2}}>Initial desktop load {shot.report.desktop.dom} ms · Mobile uses the same page resized to 390 px.</Typography>}
  <Typography variant="h6" sx={{mt:3}}>Site map · {scan.pages_discovered} discovered</Typography>
@@ -88,9 +97,11 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  {tab===2&&(!id?<Alert severity="info">Rescan this URL to compare results in the new report.</Alert>:<>
  <TextField select label="Earlier audit" value={id} onChange={e=>setBaseline(e.target.value)}>{candidates.map(c=><MenuItem key={c.id} value={c.id}>{new Date(c.created_at).toLocaleString()} · {c.mode}</MenuItem>)}</TextField>
  {previous.isLoading&&<LinearProgress/>}{previous.isError&&<Alert severity="error">Earlier report unavailable.</Alert>}
- {old&&<Paper sx={{p:2}}><Typography variant="h6">Search checks · earlier → current</Typography>
+ {old&&<Paper sx={{p:2}}>
+ <QualityChanges old={old} scan={scan}/>
+ {old.config.capture&&shot?<VisualChanges key={old.id+scan.id} before={old.id} after={scan.id} mobile={!!(old.config.capture as Shot).report?.mobile&&!!shot.report?.mobile}/>:<Alert severity="info" sx={{mb:2}}>Visual comparison requires two unexpired captures. Open each report to capture missing previews.</Alert>}<Typography variant="h6">Search checks · earlier → current</Typography>
  {current.map(c=>{const prior=before.find(b=>b.name===c.name&&b.url===c.url);return <Box key={c.url+c.name} sx={{...row,py:1,borderBottom:1,borderColor:'divider'}}><Box>{c.name}<Typography variant="caption" display="block">{c.url}</Typography></Box><Typography color={!prior||prior.status===c.status?'text.secondary':c.status==='pass'?'success.main':'warning.main'}>{prior?.status||'Unchecked'} → {c.status}</Typography></Box>})}
- {!!old.config.capture&&shot&&<Box sx={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:1,mt:2}}>{[old,scan].map(s=><img key={s.id} width="100%" alt={s===old?'Earlier desktop':'Current desktop'} src={'/api/v1/scans/'+s.id+'/capture'}/>)}</Box>}</Paper>}</>)}
+</Paper>}</>)}
  {tab===3&&<SeoReport scan={scan}/>}
  <Typography variant="caption" color="text.secondary">Scores are the percentage of applicable checks passed. Search readiness uses source HTML across audited pages. Mobile uses the target page’s viewport and sampled visible elements. These checks cannot predict rankings.</Typography>
  </Stack>

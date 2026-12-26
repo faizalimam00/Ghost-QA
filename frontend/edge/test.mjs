@@ -90,6 +90,10 @@ test('deep scan starts one render, quick skips it and mobile bytes stay separate
    if(mode==='quick')continue;
    const path='/scans/'+scan.id;
    assert.equal((await (await req(path,'GET',undefined,access_token)).json()).scan.config.renderState,'ready');
+   const data=await (await req(path+'/export/json','GET',undefined,access_token)).json();
+   assert.ok(data.pages[0].dom_summary.quality.some(c=>c.name==='HTML size'));
+   assert.ok(data.summary.browser.mobile);
+   assert.match(await (await req(path+'/export/html','GET',undefined,access_token)).text(),/Performance · Info HTML size/);
    for(const [suffix,expected] of [['',[1,2]],['?device=mobile',[3,4,5]]]){
      const res=await req(path+'/capture'+suffix,'GET',undefined,access_token);
      assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],expected);

@@ -135,6 +135,11 @@ export async function handle(request,env,context){
         const excluded=[...(project.excluded_paths||[]),...(Array.isArray(b.excluded_paths)?b.excluded_paths:[])].filter(x=>typeof x==='string'&&x.startsWith('/')).slice(0,50);
         const audit=await auditSite(site.href,max,excluded);
         scan.pages=audit.pages;scan.pages_tested=audit.pages.length;scan.pages_discovered=audit.discovered;scan.checks_completed=audit.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.length,0);
+        const quality=audit.pages.flatMap(p=>p.dom_summary.quality);
+        scan.checks_completed+=quality.filter(c=>c.status!=='unchecked').length;
+        scan.summary.quality={reviews:quality.filter(c=>c.status==='review').length,unchecked:quality.filter(c=>c.status==='unchecked').length};
+        scan.issues_count=scan.summary.quality.reviews+scan.pages.reduce((n,p)=>n+p.dom_summary.seo.checks.filter(c=>c.status==='review').length,0);
+        scan.limitations.push('Quality checks sample source HTML. Link results cover attempted destinations only. Discovery checks inspect up to 128 KiB per file and do not validate the complete syntax.');
         scan.summary.site_map_edges=audit.pages.flatMap(p=>p.internal_links.map(l=>({from:p.url,to:l.url,source:'link'}))).slice(0,150);
         scan.limitations.push(...audit.errors);scan.status='completed';
       }catch(e){scan.status='failed';scan.error_message=text(e.message,300)||'Audit failed.';}
@@ -219,8 +224,12 @@ export async function handle(request,env,context){
     if(sub==='cancel'&&method==='POST'){if(s.status==='running'){s.status='cancelled';s.completed_at=now();await run('UPDATE scans SET data=? WHERE id=? AND user_id=? AND json_extract(data,\'$.status\')=\'running\'',JSON.stringify(s),id,owner);}return json({ok:true});}
     if(sub==='rescan'&&method==='POST')return await createScan({target_url:s.target_url,mode:s.mode,project_id:s.project_id},s);
     if(sub==='stream'&&method==='GET')return new Response(s.events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+(s.status==='running'?': polling\n\n':'event: done\ndata: {}\n\n'),{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}});
-    if(sub==='export/json'&&method==='GET')return new Response(JSON.stringify(s,null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="ghostqa-audit.json"','Cache-Control':'private, no-store'}});
-    if(sub==='export/html'&&method==='GET'){const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return new Response('<!doctype html><meta charset=utf-8><title>GhostQA public HTML audit</title><h1>GhostQA public HTML audit</h1><p>'+esc(s.target_url)+'</p>'+s.limitations.map(x=>'<p>'+esc(x)+'</p>').join('')+s.pages.map(p=>'<h2>'+esc(p.url)+'</h2><ul>'+p.dom_summary.seo.checks.map(c=>'<li>'+esc(c.name)+': '+esc(c.status)+' — '+esc(c.evidence)+'; '+esc(c.recommendation)+'</li>').join('')+'</ul>').join(''),{headers:{'Content-Type':'text/html; charset=utf-8','Content-Disposition':'attachment; filename="ghostqa-audit.html"','Content-Security-Policy':"default-src 'none'",'Cache-Control':'private, no-store'}});}
+    if(sub==='export/json'&&method==='GET'){
+      const row=await first('SELECT report FROM visual_reports JOIN captures USING(scan) WHERE scan=? AND owner=? AND expires>?',id,owner,Date.now());
+      if(row?.report)s.summary.browser=JSON.parse(row.report);
+      return new Response(JSON.stringify(s,null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="ghostqa-audit.json"','Cache-Control':'private, no-store'}});
+    }
+    if(sub==='export/html'&&method==='GET'){const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return new Response('<!doctype html><meta charset=utf-8><title>GhostQA public HTML audit</title><h1>GhostQA public HTML audit</h1><p>'+esc(s.target_url)+'</p>'+s.limitations.map(x=>'<p>'+esc(x)+'</p>').join('')+s.pages.map(p=>'<h2>'+esc(p.url)+'</h2><ul>'+[...p.dom_summary.seo.checks,...(p.dom_summary.quality||[])].map(c=>'<li>'+esc(c.group||'SEO')+' · '+esc(c.priority||'')+' '+esc(c.name)+': '+esc(c.status)+' — '+esc(c.evidence)+'; '+esc(c.recommendation)+'</li>').join('')+'</ul>').join(''),{headers:{'Content-Type':'text/html; charset=utf-8','Content-Disposition':'attachment; filename="ghostqa-audit.html"','Content-Security-Policy':"default-src 'none'",'Cache-Control':'private, no-store'}});}
     return error('This feature requires the browser scanner or additional integration.',501);
   }
   if(path==='/ai-providers'&&method==='GET')return json({providers:[],usage_logs:[],capabilities});

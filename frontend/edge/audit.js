@@ -1,3 +1,4 @@
+import {sourceReview,result,discoveryCheck} from './quality.js';
 // Bounded public HTTPS HTML audit. No browser automation or JavaScript execution.
 export function normalizeTarget(input) {
   const raw=String(input||'').trim();
@@ -59,14 +60,16 @@ export function seoChecks(m,status,header=''){
     make('Image alt attributes',m.missing_alt===0,m.missing_alt+' missing','Add meaningful alt text or empty alt for decorative images.'),
   ]};
 }
-async function inspect(url,depth) {
+async function inspect(url,depth,observation={}) {
   const {res,url:finalUrl,ttfb}=await requestPublic(url);
+  observation.status=res.status;
   const type=res.headers.get('content-type')||'';
   const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0};
   const links=new Map(); const root=new URL(finalUrl);
   if(!/text\/html|application\/xhtml\+xml/i.test(type)){await res.body?.cancel();throw new Error('Target did not return HTML.');}
   const html=await boundedText(res);
-  await new HTMLRewriter()
+  const review=sourceReview();
+  await review.attach(new HTMLRewriter())
     .on('html',{element(e){m.language=(e.getAttribute('lang')||'').slice(0,40);}})
     .on('title',{text(t){m.title=(m.title+t.text).slice(0,500);}})
     .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
@@ -77,16 +80,36 @@ async function inspect(url,depth) {
     .on('a[href]',{element(e){if(links.size>=100)return;try{const u=new URL(e.getAttribute('href'),root);u.hash='';if(u.origin===root.origin&&!u.search&&u.href!==root.href&&u.href.length<=1800&&!/\.(pdf|zip|png|jpg|jpeg|svg|webp|mp4|css|js|xml|txt)$/i.test(u.pathname)&&!/(?:^|\/)(logout|signout|delete|remove|admin|account|checkout|cart|api|auth)(?:\/|$)/i.test(u.pathname))links.set(u.href,{url:u.href,text:'',source:'link'});}catch{}}})
     .transform(new Response(html,{headers:{'content-type':'text/html'}})).text();
   m.title=m.title.trim();m.description=m.description.trim();
-  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
+  return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality:review.finish(ttfb,new TextEncoder().encode(html).length),seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
 }
 export async function auditSite(target,maxPages,excluded=[]) {
   const root=normalizeTarget(target); await checkPublicHost(root.hostname);
   const first=await inspect(root.href,0); const pages=[first]; const visited=new Set([first.url]);const errors=[];
   const paths=first.internal_links.filter(l=>!excluded.some(x=>new URL(l.url).pathname.startsWith(x))).slice(0,maxPages-1);
-  const rest=await Promise.allSettled(paths.map(l=>inspect(l.url,1)));
+  const observed=paths.map(()=>({}));
+  const rest=await Promise.allSettled(paths.map((l,i)=>inspect(l.url,1,observed[i])));
+  observed.forEach(({status},i)=>{
+    const verdict=status>=400?false:status>=200&&status<300?true:null;
+    first.dom_summary.quality.push(result('Links',paths[i].url,verdict,status?'HTTP '+status:'No verified response','Check the destination and update or remove the source link.',status===404||status===410?'High':'Medium'));
+  });
   for(const r of rest){if(r.status==='fulfilled'&&!visited.has(r.value.url)){visited.add(r.value.url);pages.push(r.value);}else if(r.status==='rejected')errors.push('A discovered page could not be audited.');}
   first.dom_summary.seo.discovery_files=await Promise.all(['/robots.txt','/llms.txt','/sitemap.xml'].map(async path=>{
-    try{const {res}=await requestPublic(root.origin+path,{accept:'text/plain,application/xml,text/xml',redirects:0});const mime=(res.headers.get('content-type')||'').split(';')[0];await res.body?.cancel();return {path,status:res.status,content_type:mime,available:res.status===200&&(path.endsWith('.xml')?/xml/.test(mime):/^text\/(plain|markdown)$/.test(mime))};}catch{return {path,status:null,available:false};}
+    const file={path,status:null,available:false};
+    try{
+      const {res}=await requestPublic(root.origin+path,{accept:'text/plain,application/xml,text/xml',redirects:0});
+      file.status=res.status;
+      const mime=file.content_type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      file.available=res.status===200&&(path.endsWith('.xml')?/^(application|text)\/xml$/.test(mime):/^text\/(plain|markdown)$/.test(mime));
+      if(file.available)file.check=discoveryCheck(path,await boundedText(res,128*1024));
+      else {
+        await res.body?.cancel();
+        if(path!=='/llms.txt')file.check=result('Discovery',path,false,'HTTP '+res.status+' · '+(mime||'no content type'),'Check the root path and content type. Verify whether this file is needed.','Low');
+      }
+    }catch{
+      file.check=result('Discovery',path,null,file.available?'Could not read within 128 KiB':'Could not fetch','Review the file manually.');
+    }
+    return file;
   }));
+  for(const f of first.dom_summary.seo.discovery_files)if(f.check)first.dom_summary.quality.push(f.check);
   return {pages,discovered:1+first.internal_links.length,errors};
 }
