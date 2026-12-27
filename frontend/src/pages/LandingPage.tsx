@@ -84,6 +84,7 @@ function Journey(){
   if(!flying)return;
   const el=track.current!,sections=Array.from(el.querySelectorAll<HTMLElement>('.gCopy section'));
   const stage=el.querySelector<HTMLElement>('.gStage')!;
+  const rings=Array.from(stage.querySelectorAll<HTMLElement>('.gPortal'));
   const ctx=gsap.context(()=>{
    const state={distance:0};
    const render=()=>{
@@ -93,6 +94,13 @@ function Journey(){
     const u=gsap.utils.clamp(0,1,(y-sections[i].offsetTop)/Math.max(1,sections[i+1].offsetTop-sections[i].offsetTop));
     const p=i+u,n=Math.round(p),gap=Math.abs(p-n);
     progress.current=p;setView(v=>v===n?v:n);
+    if(!stage.querySelector('canvas[data-ready]')){
+     rings.forEach((ring,index)=>{
+      const depth=(index/8+p*.38)%1;
+      ring.style.transform='translate(-50%,-50%) scale('+Math.pow(14,depth-1)*1.7+')';
+      ring.style.opacity=String(Math.min(1,depth*9,(1-depth)*9));
+     });
+    }
     stage.style.setProperty('--veil',String(gsap.utils.clamp(0,1,(.5-gap)*4)));
     stage.style.setProperty('--travel',String(p/5));
     stage.style.setProperty('--side',String(Math.cos(p*Math.PI)));
@@ -116,6 +124,7 @@ function Journey(){
  },[flying,compact]);
  return <div id="top" className={'gTrack'+(flying?' flying':'')+(compact?' compact':'')} ref={track}>
  <div className="gStage" data-scene={view}><div className="gLens">
+ <div className="gPortalBackdrop" aria-hidden="true">{Array.from({length:8},(_,i)=><i className="gPortal" key={i} style={{transform:'translate(-50%,-50%) scale('+Math.pow(14,i/8-1)*1.7+')'}}/>)}</div>
  <img src="/ghost.svg" alt="" width="600" height="600"/>
  {flying&&<Suspense fallback={null}><Sculpture progress={progress}/></Suspense>}
  </div><div className="gCaption">
