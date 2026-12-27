@@ -4,13 +4,17 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 
 const marks=['M5 6h22v20H5z M5 12h22 M10 19l4 4 8-8','M10 3h12q2 0 2 2v22q0 2-2 2H10q-2 0-2-2V5q0-2 2-2 M15 25h2','M11 10l-7 6 7 6 M21 10l7 6-7 6 M18 6l-4 20','M16 3l11 5v8q-1 8-11 13Q6 24 5 16V8z M11 16l4 4 7-8','M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2Z','M6 14a10 10 0 0 1 18-5l3 4 M27 6v7h-7 M26 18A10 10 0 0 1 8 23l-3-4 M5 26v-7h7'];
 // A single luminous arch atlas for every station and its reflection.
+function roundedPath(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number){
+ ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+ ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
 function artwork(station=-1){
  const c=document.createElement('canvas');
  const arch=station<0;
  c.width=arch?1536:1024;c.height=arch?1024:384;
  const g=c.getContext('2d')!;
  if(arch){
-  g.beginPath();g.roundRect(75,50,1386,924,218);
+  g.beginPath();roundedPath(g,75,50,1386,924,218);
   const metal=g.createLinearGradient(0,0,1410,1024);
   ['#252936','#b9c3c9','#383848','#868899','#15192a','#9996a0','#3b4051'].forEach((color,i)=>metal.addColorStop(i/6,color));
   g.strokeStyle=metal;g.lineWidth=98;g.stroke();
@@ -26,7 +30,7 @@ function artwork(station=-1){
  }else{
   const titles=['GhostQA','Viewport','Search','Private','Repair','Release'];
   const labels=['SITE AUDIT','1280  /  390 PX','<HEAD>','04 DAYS','PROMPT','POST  /SCANS'];
-  g.beginPath();g.roundRect(8,8,1008,368,40);
+  g.beginPath();roundedPath(g,8,8,1008,368,40);
   g.fillStyle='#111523';g.fill();g.strokeStyle='#818596';g.lineWidth=4;g.stroke();
   g.fillStyle='#ff7643';g.font='bold 38px monospace';g.fillText('0'+(station+1)+'    /    '+labels[station],69,98);
   g.fillStyle='#fff';g.font='bold 122px Arial';g.fillText(titles[station],65,262);
@@ -43,6 +47,8 @@ export default function Sculpture({progress}:{progress:{current:number}}){
   const canvas=ref.current!;
   let renderer:T.WebGLRenderer;
   try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}catch{return}
+  const fallback=()=>{canvas.style.opacity='0';delete canvas.dataset.ready;canvas.parentElement?.classList.remove('gpu-ready')};
+  try{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.1,145);
   const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
   const env=gen.fromScene(room,.04);scene.environment=env.texture;room.dispose();gen.dispose();
@@ -134,7 +140,7 @@ export default function Sculpture({progress}:{progress:{current:number}}){
   });resize.observe(canvas);
   const pointer=(e:PointerEvent)=>{px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5};
   function draw(now:number){
-   if(!visible||document.hidden)return;
+   if(!visible||document.hidden||renderer.getContext().isContextLost())return;
    frame=requestAnimationFrame(draw);if(now-last<32)return;last=now;
    const t=now*.001,p=progress.current,phase=Math.PI*p;
    const drift=Math.cos(phase),dive=1-drift*drift;
@@ -166,15 +172,17 @@ export default function Sculpture({progress}:{progress:{current:number}}){
     token.visible=!compact;
    });
    boards.forEach((board,j)=>{board.position.y=4.82+.055*Math.cos(t+j)});
-   renderer.render(scene,camera);
-   if(!canvas.dataset.ready){canvas.style.opacity='1';canvas.dataset.ready='true'}
+   try{renderer.render(scene,camera)}catch{cancelAnimationFrame(frame);fallback();return}
+   if(!canvas.dataset.ready){canvas.style.opacity='1';canvas.dataset.ready='true';canvas.parentElement?.classList.add('gpu-ready')}
   }
   const start=()=>{cancelAnimationFrame(frame);if(visible&&!document.hidden)frame=requestAnimationFrame(draw)};
   const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;start()});observer.observe(canvas);
-  const lost=()=>{visible=false;start();canvas.style.opacity='0';delete canvas.dataset.ready};
+  const lost=(event:Event)=>{event.preventDefault();cancelAnimationFrame(frame);fallback()};
+  canvas.addEventListener('webglcontextrestored',start);
   canvas.addEventListener('webglcontextlost',lost);document.addEventListener('visibilitychange',start);window.addEventListener('pointermove',pointer);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();document.removeEventListener('visibilitychange',start);window.removeEventListener('pointermove',pointer);canvas.removeEventListener('webglcontextlost',lost);
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();document.removeEventListener('visibilitychange',start);window.removeEventListener('pointermove',pointer);canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',start);fallback();
    scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}});env.dispose();renderer.dispose()};
+  }catch{fallback();renderer.dispose();return}
  },[progress]);
  return <canvas aria-hidden ref={ref}/>;
 }

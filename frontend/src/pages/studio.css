@@ -139,3 +139,16 @@
 .gNav a,.gText,.gCaption button{min-height:24px;min-width:24px}
 .gNav .gBtn,.gStart .gBtn,.gCaption button,.gNav .hamb{font-size:14px}
 .gNav>a:first-child{min-height:40px}
+
+/* The portal remains painted until a successful GPU frame covers it. */
+.gPortalBackdrop{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,#171b2b 4%,#443936 52%,#b2a49a)}
+.gPortal{position:absolute;left:50%;top:50%;width:110%;height:114%;border:clamp(3px,.65vw,10px) solid #ff935c;border-radius:18%;box-shadow:0 0 0 5px #333541,inset 0 0 0 3px #ffe1b8}
+.gLens img,.gLens canvas{z-index:1}
+.flying .gLens:after{z-index:2}
+.gLens canvas{z-index:2}
+.gLens.gpu-ready .gPortalBackdrop,.gLens.gpu-ready img{visibility:hidden}
+.gLens:not(.gpu-ready) canvas{opacity:0}
+@supports not (height:100svh){
+ .gStage,.flying .gStage{height:100vh;margin-bottom:-100vh}
+ .gStart,.gStop,.flying .gCopy section{min-height:100vh}
+}
