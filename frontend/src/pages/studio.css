@@ -175,3 +175,16 @@
 .gPricingFaq{width:min(100%,820px);margin:55px auto 0}.gPricingFaq h2{margin-bottom:20px}.gPricingFaq .gText{display:inline-block;margin:0}
 @media(max-width:900px){.gPlans{grid-template-columns:1fr;max-width:560px;margin-inline:auto;gap:16px}.gPlan p{min-height:0}.gPricingFeatures{grid-template-columns:1fr}.gPricingFeatures ul{margin-top:24px}.gPricingContact{grid-template-columns:1fr}.gPricingContact .gBtn{width:fit-content}.gPricingEmail{grid-column:1;text-align:left}.gPricing{padding-top:110px}.gPlanPrice{font-size:62px}}
 @media(max-width:480px){.gPricingFeatures{padding:22px}.gPricingFeatures ul{grid-template-columns:1fr}.gPlan{padding:22px}.gPlans{margin-block:34px 48px}.gPricingContact{padding:32px 0}}
+
+/* The portal remains painted until a successful GPU frame covers it. */
+.gPortalBackdrop{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,#171b2b 4%,#443936 52%,#b2a49a)}
+.gPortal{position:absolute;left:50%;top:50%;width:110%;height:114%;border:clamp(3px,.65vw,10px) solid #ff935c;border-radius:18%;box-shadow:0 0 0 5px #333541,inset 0 0 0 3px #ffe1b8}
+.gLens img,.gLens canvas{z-index:1}
+.flying .gLens:after{z-index:2}
+.gLens canvas{z-index:2}
+.gLens.gpu-ready .gPortalBackdrop,.gLens.gpu-ready img{visibility:hidden}
+.gLens:not(.gpu-ready) canvas{opacity:0}
+@supports not (height:100svh){
+ .gStage,.flying .gStage{height:100vh;margin-bottom:-100vh}
+ .gStart,.gStop,.flying .gCopy section{min-height:100vh}
+}
