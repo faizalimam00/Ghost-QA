@@ -34,6 +34,7 @@ export function ScansListPage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['scans-list'],
     queryFn: () => apiRequest<{ scans: ScanSummary[] }>('/api/v1/scans'),
+    refetchInterval: q => q.state.data?.scans.some(s => ['running','queued'].includes(s.status)) ? 4000 : false,
   });
 
   const deleteMutation = useMutation({
@@ -103,7 +104,8 @@ export function ScansListPage() {
       </Stack>
 
       <Stack spacing={1.25}>
-        {scans.length === 0 ? (
+        {deleteMutation.error && <Alert severity="error">{deleteMutation.error.message}</Alert>}
+        {!isLoading && !isError && scans.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center', borderRadius: '8px', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
             <Typography variant="body2" color="text.secondary">
               No scans match the selected filters.
@@ -140,7 +142,7 @@ export function ScansListPage() {
               <Stack direction="row" spacing={1.75} alignItems="center">
                 <StatusBadge status={s.status} />
                 <Typography className="mono tabular" variant="caption" color="text.secondary">
-                  {s.quality_score===null ? "" : s.issues_count+" issues"}
+                  {s.status !== "completed" ? "" : s.issues_count+" issues"}
                 </Typography>
                 {s.quality_score!=null && <ScoreDisplay score={s.quality_score} />}
                 {!['queued', 'running'].includes(s.status) && (

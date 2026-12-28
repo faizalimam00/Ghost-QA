@@ -1,4 +1,5 @@
 import {domainProfile,passiveSecurity} from './domain.js';
+import {securityChecks} from './security.js';
 import {sourceReview,result,discoveryCheck} from './quality.js';
 // Bounded public HTTPS HTML audit. No browser automation or JavaScript execution.
 export function normalizeTarget(input) {
@@ -59,21 +60,34 @@ export function seoChecks(m,status,header=''){
     make('Indexing directive',!/(?:^|[\s,:])(?:noindex|none)(?:$|[\s,])/i.test(robots),robots||'No explicit restriction','Review unintended noindex directives.'),
     make('Language',!!m.language,m.language||'Missing','Set the document language.'),
     make('Image alt attributes',m.missing_alt===0,m.missing_alt+' missing','Add meaningful alt text or empty alt for decorative images.'),
+    ...(m.og_title!==undefined?[
+      make('Open Graph metadata',!!m.og_title&&!!m.og_description&&!!m.og_image,'Title: '+(m.og_title?'present':'missing')+' · description: '+(m.og_description?'present':'missing')+' · image: '+(m.og_image?'present':'missing'),'Declare accurate og:title, og:description and og:image for sharing.'),
+      make('Twitter card',!!m.twitter_card,m.twitter_card||'Missing','Declare twitter:card where social previews are useful.'),
+      make('Mobile viewport',!!m.viewport,m.viewport||'Missing','Declare an appropriate responsive viewport.'),
+      make('Title length',m.title.length>0&&m.title.length<=65,m.title.length+' characters','Review concise, descriptive titles; 65 is a heuristic, not a ranking rule.'),
+      make('Description length',m.description.length>0&&m.description.length<=170,m.description.length+' characters','Review concise page-specific descriptions; 170 is a heuristic.'),
+    ]:[]),
   ]};
 }
 async function inspect(url,depth,observation={}) {
   const {res,url:finalUrl,ttfb,chain}=await requestPublic(url);
   observation.status=res.status; observation.chain=chain; observation.finalUrl=finalUrl;
   const type=res.headers.get('content-type')||'';
-  const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0};
+  const m={title:'',description:'',robots:'',canonical:'',language:'',h1_count:0,missing_alt:0,structured_data_count:0,og_title:'',og_description:'',og_image:'',twitter_card:'',viewport:''};
   const links=new Map(); const root=new URL(finalUrl);
   if(!/text\/html|application\/xhtml\+xml/i.test(type)){await res.body?.cancel();throw new Error('Target did not return HTML.');}
   const html=await boundedText(res);
+  let maintenanceComments=0, environmentReferences=0;
+  // Only retain category counts. Never store comment text, paths or credential values.
   const review=sourceReview();
   await review.attach(new HTMLRewriter())
+    .onDocument({comments(comment){
+      if(/\b(?:TODO|FIXME|HACK)\b/i.test(comment.text))maintenanceComments++;
+      if(/(?:^|[\s/'"])\.env(?:\b|$)/i.test(comment.text))environmentReferences++;
+    }})
     .on('html',{element(e){m.language=(e.getAttribute('lang')||'').slice(0,40);}})
     .on('title',{text(t){m.title=(m.title+t.text).slice(0,500);}})
-    .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
+    .on('meta',{element(e){const n=(e.getAttribute('name')||'').toLowerCase(),v=(e.getAttribute('content')||'').slice(0,1000);const property=(e.getAttribute('property')||'').toLowerCase();if(property==='og:title')m.og_title=v;if(property==='og:description')m.og_description=v;if(property==='og:image')m.og_image=v;if(n==='twitter:card')m.twitter_card=v;if(n==='viewport')m.viewport=v;if(n==='description')m.description=v;if(n==='robots'||n==='googlebot')m.robots=(m.robots+' '+v).slice(0,500);}})
     .on('link[rel]',{element(e){if((e.getAttribute('rel')||'').toLowerCase().split(/\s+/).includes('canonical')){const href=e.getAttribute('href')?.trim();if(href)try{m.canonical=new URL(href,root).href.slice(0,1024);}catch{}}}})
     .on('h1',{element(){m.h1_count++;}})
     .on('img',{element(e){if(!e.hasAttribute('alt'))m.missing_alt++;}})
@@ -93,6 +107,9 @@ async function inspect(url,depth,observation={}) {
     ['HTTPS enforcement','strict-transport-security','Consider HSTS after confirming all intended traffic supports HTTPS.']
   ])quality.push(result('Security',name,header==='x-content-type-options'?headers.get(header)?.toLowerCase()==='nosniff':!!headers.get(header),headers.get(header)?.slice(0,300)||'Header not observed',fix,'Medium'));
   quality.push(result('Security','Framing protection',!!headers.get('x-frame-options')||/(?:^|;)\s*frame-ancestors\s+/i.test(headers.get('content-security-policy')||''),'Response header check only','Configure appropriate frame-ancestors or X-Frame-Options.','Medium'));
+  quality.push(...securityChecks(headers,finalUrl,html).filter(check=>!quality.some(existing=>existing.name===check.name)&&!['Clickjacking protection','Strict Transport Security'].includes(check.name)));
+  quality.push(...(maintenanceComments?[result('Release hygiene','Public maintenance comments',false,maintenanceComments+' source comments contain maintenance markers','Inspect the original template. Remove obsolete notes before publishing.','Low')]:[]),
+      ...(environmentReferences?[result('Security','Environment file references in comments',false,environmentReferences+' comments mention an environment filename','Review the build output locally. Remove internal notes and exclude environment files from public artifacts. A reference alone does not establish exposure.')]:[]));
   if(res.status===200&&/^(?:404(?:\b|\s)|page not found\b|not found$)/i.test(m.title))quality.push(result('SEO','Possible soft 404',false,'HTTP 200 with a not-found page title','Verify rendered content and route intent; return 404 or 410 for removed or nonexistent pages.','Medium'));
   if(chain.length)quality.push(result('Links','Redirect chain',false,chain.map(x=>x.status+' '+x.url).join(' → ')+' → '+finalUrl,'Update internal links and sitemap entries to the intended final URL.','Low'));
   return {id:crypto.randomUUID(),url:finalUrl,title:m.title,status_code:res.status,load_time_ms:ttfb,depth,discovery_source:depth?'link':'target',tested_devices:[],console_errors:[],page_errors:[],failed_requests:[],internal_links:[...links.values()],performance:{http_response_ms:ttfb},dom_summary:{quality,technology,seo:seoChecks(m,res.status,res.headers.get('x-robots-tag')||'')}};
@@ -109,10 +126,16 @@ export function sitemapLocations(xml){
   if(!root||!raw.endsWith('</'+root+'>'))return {index:false,urls:[]};
   return {index:root==='sitemapindex',urls:[...raw.matchAll(/<loc>\s*([^<>]+?)\s*<\/loc>/gi)].map(m=>m[1].replace(/&amp;/g,'&')).slice(0,300)};
 }
-export async function auditSite(target,maxPages,excluded=[],deep=false) {
+export async function auditSite(target,maxPages,excluded=[],mode=false) {
   const root=normalizeTarget(target); await checkPublicHost(root.hostname);
   const max=Math.max(1,Math.min(20,Math.floor(Number(maxPages)||1)));
-  const domainPromise=deep?domainProfile(root.hostname):Promise.resolve(null);
+  if(mode==='quick'){
+    const {res,url,ttfb}=await requestPublic(root.href);
+    await res.body?.cancel();
+    const check=result('Availability','HTTP response',res.ok,'HTTP '+res.status,'Review the public entry point and its redirect configuration.');
+    return {attempted:1,httpOutcomes:[{url:root.href,finalUrl:url,status:res.status}],domain:null,discovered:1,errors:[],pages:[{id:crypto.randomUUID(),url,status_code:res.status,load_time_ms:ttfb,title:'',internal_links:[],performance:{http_response_ms:ttfb},dom_summary:{seo:{checks:[]},quality:[check]}}]};
+  }
+  const domainPromise=(mode===true||mode==='deep')?domainProfile(root.hostname):Promise.resolve(null);
   const first=await inspect(root.href,0); const pages=[first],errors=[];
   const seen=new Set([root.href,first.url]),outcomes=new Map([[root.href,{status:first.status_code,finalUrl:first.url}],[first.url,{status:first.status_code,finalUrl:first.url}]]);
   const queue=[],discovered=new Set([root.href]);

@@ -378,7 +378,7 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                                 continue
                             seen_fingerprints.add(di.fingerprint)
                             d_dict = _issue_to_dict(di)
-                            d_dict["ai_fix_prompt"] = build_issue_fix_prompt(d_dict)
+                            d_dict["ai_fix_prompt"] = build_issue_fix_prompt(d_dict) if mode == "deep" else ""
                             db.add(
                                 Issue(
                                     scan_id=scan_id,
@@ -484,8 +484,8 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                         page, cur_url, primary_dev, shot_meta["image_width"], shot_meta["image_height"], telemetry
                     )
                     checks_completed += 8
-                    seo = collect_seo(page, status_code, robots_header) if not authenticated_mode else {}
-                    if page_index == 1 and not authenticated_mode:
+                    seo = collect_seo(page, status_code, robots_header) if mode == "deep" and not authenticated_mode else {}
+                    if mode == "deep" and page_index == 1 and not authenticated_mode:
                         seo["discovery_files"] = inspect_discovery_files(safe_root, allow_local=settings.ALLOW_LOCAL_TESTING)
 
                     perf_metrics, perf_issues = collect_performance_metrics(page, cur_url, primary_dev)
@@ -662,7 +662,7 @@ def execute_scan_job(scan_id: uuid.UUID, job_id: uuid.UUID, worker_id: str) -> N
                             continue
                         seen_fingerprints.add(di.fingerprint)
                         d_dict = _issue_to_dict(di)
-                        d_dict["ai_fix_prompt"] = build_issue_fix_prompt(d_dict)
+                        d_dict["ai_fix_prompt"] = build_issue_fix_prompt(d_dict) if mode == "deep" else ""
                         db.add(
                             Issue(
                                 scan_id=scan_id,

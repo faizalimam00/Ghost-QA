@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Fragment, Suspense, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AppBar,
@@ -21,6 +21,7 @@ import {
   Activity,
   BookOpen,
   Code2,
+  Search,
   Bot,
   FlaskConical,
   FolderKanban,
@@ -65,6 +66,9 @@ export function AppLayout() {
     { label: 'AI analysis', path: '/app/ai', icon: <Bot size={17} /> },
     { label: 'API & tokens', path: '/app/api-reference', icon: <Code2 size={17} /> },
     ...(user?.role==='superadmin'?[{label:'Superadmin',path:'/app/admin',icon:<ShieldCheck size={17}/>}]:[]),
+    { label: 'Security', path: '/app/security', icon: <ShieldCheck size={17} /> },
+    { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
+    { label: 'AI Studio', path: '/app/ai-studio', icon: <Bot size={17} strokeWidth={1.6} /> },
     { label: 'Docs & Guides', path: '/app/docs', icon: <BookOpen size={17} strokeWidth={1.6} /> },
   ];
 
@@ -123,17 +127,18 @@ export function AppLayout() {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'
-              : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+              : location.pathname === item.path || location.pathname.startsWith(item.path + '/') || (item.path==='/app/ai-studio'&&location.pathname==='/app/settings/ai');
           return (
+            <Fragment key={item.path}>
+            {['/app','/app/security','/app/api-reference'].includes(item.path)&&<Typography variant="caption" sx={{display:'block',px:1.5,pt:item.path==='/app'?0:2.5,pb:.75,color:'text.secondary',fontWeight:600}}>{item.path==='/app'?'Workspace':item.path==='/app/security'?'Tools':'Resources'}</Typography>}
             <ListItemButton
-              key={item.path}
               aria-current={active ? 'page' : undefined}
               component={RouterLink}
               to={item.path}
               onClick={() => setMobileOpen(false)}
               sx={{
                 borderRadius: '6px',
-                mb: 0.25, mt: item.path==='/app/api-reference'?3:0,
+                mb: 0.25,
                 py: 0.65,
                 px: 1.5,
                 bgcolor: active ? (themeMode === 'dark' ? '#1D1D21' : '#FFF0E9') : 'transparent',
@@ -152,6 +157,7 @@ export function AppLayout() {
                 primaryTypographyProps={{ fontSize: '0.86rem', fontWeight: active ? 600 : 500 }}
               />
             </ListItemButton>
+            </Fragment>
           );
         })}
       </List>

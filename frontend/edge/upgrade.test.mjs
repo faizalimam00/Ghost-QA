@@ -32,7 +32,7 @@ test('release gate distinguishes regression, fix and unknown coverage',()=>{
  assert.equal(releaseGate(scan('pass'),scan('pass')).status,'pass');
 });
 test('crawl follows nested links, sitemap indexes, records redirect and duplicate metadata',async t=>{
- const modules=['audit.js','quality.js','domain.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
+ const modules=['audit.js','quality.js','domain.js','security.js'].map(file=>({type:'ESModule',path:file,contents:readFileSync(new URL(file,import.meta.url),'utf8')}));
  const html=body=>new Response('<html lang="en"><head><title>Shared title</title></head><body>'+body+'</body></html>',{headers:{'content-type':'text/html'}});
  const xml=body=>new Response(body,{headers:{'content-type':'application/xml'}});
  const seen=[];

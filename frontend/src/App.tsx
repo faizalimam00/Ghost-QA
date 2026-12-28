@@ -42,6 +42,9 @@ const ScansListPage = lazy(() => import('./pages/ScansListPage').then((m) => ({ 
 const ScanDetailPage = lazy(() => import('./pages/ScanDetailPage').then((m) => ({ default: m.ScanDetailPage })));
 const CloudQaLab = lazy(() => import('./pages/CloudQaLab').then(m => ({default:m.CloudQaLab})));
 const TestingLabPage = lazy(() => import('./pages/TestingLabPage').then((m) => ({ default: m.TestingLabPage })));
+const SeoPage = lazy(()=>import('./pages/SeoPage').then(m=>({default:m.SeoPage})));
+const SecurityPage = lazy(()=>import('./pages/SecurityPage').then(m=>({default:m.SecurityPage})));
+const AIStudioPage = lazy(()=>import('./pages/AIStudioPage').then(m=>({default:m.AIStudioPage})));
 const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
 const CloudAiPage = lazy(() => import('./pages/CloudAiPage').then(m => ({ default: m.CloudAiPage })));
 const ApiReferencePage = lazy(() => import('./pages/ApiReferencePage').then(m => ({ default: m.ApiReferencePage })));
@@ -147,8 +150,10 @@ export function App() {
                     <Route path="scans" element={<ScansListPage />} />
                     <Route path="scans/:scanId" element={<ScanDetailPage />} />
                     <Route path="lab" element={htmlAudit?<CloudQaLab />:<TestingLabPage />} />
-                    <Route path="seo" element={<Navigate to="/app/scans" replace/>} />
                     <Route path="ai" element={htmlAudit?<CloudAiPage/>:<Navigate to="/app/settings/ai" replace/>} />
+                    <Route path="seo" element={<SeoPage />} />
+                    <Route path="security" element={<SecurityPage />} />
+                    <Route path="ai-studio" element={<AIStudioPage />} />
                     <Route path="robots" element={<RobotsPage />} />
                     <Route path="privacy" element={<PrivacyPage />} />
                     <Route path="api-reference" element={<ApiReferencePage />} />

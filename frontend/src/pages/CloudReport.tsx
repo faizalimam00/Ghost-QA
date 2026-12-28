@@ -1,5 +1,6 @@
 import {CopyPrompt} from '../components/CopyPrompt';
 import {repairPrompt} from '../utils/repairPrompt';
+import {ReportActions} from '../components/ReportActions';
 import {QualityReport,QualityChanges} from '../components/QualityReport';
 import {VisualChanges} from '../components/VisualChanges';
 import {useState} from 'react';
@@ -13,7 +14,7 @@ import type {ScanDetail,ScanSummary} from '../types/api';
 type ResultStatus={status:string};
 type Finding={name:string;pass:boolean;detail:string;fix:string;rect?:Record<string,number>};
 type Device='desktop'|'mobile';
-type Shot={expires:number;report?:{runtime?:Record<string,number>}&Record<Device,{dom:number;checks:Finding[];width:number;height:number}>};
+type Shot={expires:number;report?:{runtime?:Record<string,number>}&Record<Device,{buttons?:{visible:number;disabled:number;unnamed:number};dom:number;checks:Finding[];width:number;height:number}>};
 function checks(s:ScanDetail){
  return s.pages.flatMap(p=>((p.dom_summary.seo as {checks?:{name:string;status:string}[]})?.checks||[]).map(c=>({...c,url:p.url})));
 }
@@ -36,6 +37,7 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
    setDevice('desktop');select('');notify('');
    await Promise.all(['scan-detail','dashboard-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
  }});
+ const cancel=useMutation({mutationFn:()=>apiRequest(path+'/cancel',{method:'POST'}),onSuccess:()=>client.invalidateQueries({queryKey:['scan-detail',scan.id]})});
  const rescan=useMutation({mutationFn:()=>apiRequest<{scan:ScanSummary}>(path+'/rescan',{method:'POST'}),onSuccess:r=>navigate('/app/scans/'+r.scan.id)});
  const history=useQuery({queryKey:['scan-comparison-history',scan.id],queryFn:()=>apiRequest<{scans:ScanSummary[]}>(path+'/comparison-history'),enabled:tab===2});
  const candidates=(history.data?.scans||others).filter(s=>s.status==='completed'&&s.target_url===scan.target_url&&s.created_at<scan.created_at);
@@ -55,11 +57,12 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
    try{await navigator.clipboard.writeText(['Verify these visual findings on '+scan.target_url+' at 1280×800 and 390×844. Fix confirmed issues and test both widths.',...lines].join('\n'));notify('Repair prompt copied.')}catch{notify('Clipboard unavailable. Select the findings below.')}
  };
  if(scan.status!=='completed')return <Stack spacing={2}><Typography component="h1" variant="h5">{scan.target_url}</Typography>
- {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button onClick={async()=>{await apiRequest(path+'/cancel',{method:'POST'});client.invalidateQueries({queryKey:['scan-detail',scan.id]})}}>Cancel scan</Button></>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
+ {scan.status==='running'?<><LinearProgress/><Typography>Checking source HTML and discovery files…</Typography><Button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel scan</Button>{cancel.error&&<Alert severity="error">{cancel.error.message}</Alert>}</>:<Alert severity="warning">{scan.error_message||scan.status}</Alert>}
  <Button component={Link} to="/app/scans">Scan history</Button></Stack>;
+ if(scan.mode==='quick')return <Paper sx={{p:3}}><Stack spacing={2}><Typography variant="h5" component="h1">Availability report</Typography><Typography>{scan.target_url}</Typography><Typography>HTTP {scan.pages[0]?.status_code??'unknown'} · {scan.pages[0]?.load_time_ms??'—'} ms to response headers</Typography><Typography color="text.secondary">Choose Deep Scan for SEO, visual inspection and repair instructions.</Typography><Button component={Link} to="/app">Open workspace</Button></Stack></Paper>;
  return <Stack spacing={2.5} sx={{maxWidth:1180,mx:'auto',minWidth:0,overflowWrap:'anywhere'}}>
  <Box sx={row}><Box><Typography component="h1" variant="h5">{scan.target_url}</Typography><Typography variant="body2" color="text.secondary">{scan.mode==='deep'?'Deep':'Quick'} scan · {new Date(scan.created_at).toLocaleString()}</Typography></Box>
- <Box sx={row}><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
+ <Box sx={row}><ReportActions scan={scan}/><Button href={path+'/export/html'}>Export HTML</Button><Button href={path+'/export/json'}>Export JSON</Button><Button variant="contained" disabled={rescan.isPending} onClick={()=>rescan.mutate()}>Rescan</Button></Box></Box>
  <Paper sx={{p:2.5}}><Typography variant="h6">Turn findings into fixes</Typography><Typography variant="body2" color="text.secondary" sx={{mb:1}}>Copy a detailed, evidence-based prompt for Cursor, Codex, Lovable or your preferred coding agent. Includes coverage limits and a verification checklist.</Typography><CopyPrompt value={repairPrompt(scan)} label="Copy full repair prompt"/><Button component={Link} to={'/app/ai?scan='+scan.id}>Analyze with AI</Button></Paper>
  {rescan.error&&<Alert severity="error">{rescan.error.message}</Alert>}
  <Paper className="gScores" sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"repeat(4,1fr)"},p:2.5,gap:2}}>
@@ -114,6 +117,12 @@ export function CloudReport({scan,others}:{scan:ScanDetail;others:ScanSummary[]}
  <Typography fontWeight={700}>Release gate: {gate.data.status}</Typography>
  {gate.data.new_findings.length} newly detected · {gate.data.fixed.length} verified passes · {gate.data.unverified.length+gate.data.unchecked} coverage gaps. {gate.data.scope}
  </Alert>}
+ {(['desktop','mobile'] as const).map(view=>{
+ const earlier=(old.config.capture as Shot|undefined)?.report?.[view]?.buttons;
+ const latest=shot?.report?.[view]?.buttons;
+ if(!earlier||!latest)return null;
+ return <Box key={view} sx={{mb:2}}><Typography variant="h6">{view} button regression review</Typography><Typography>Visible {earlier.visible} → {latest.visible} · Disabled {earlier.disabled} → {latest.disabled} · Unnamed {earlier.unnamed} → {latest.unnamed}</Typography><Typography variant="caption">Compare the same page state before treating a count change as a regression.</Typography></Box>
+ })}
  <QualityChanges old={old} scan={scan}/>
  {old.config.capture&&shot?<VisualChanges key={old.id+scan.id} before={old.id} after={scan.id} mobile={!!(old.config.capture as Shot).report?.mobile&&!!shot.report?.mobile}/>:<Alert severity="info" sx={{mb:2}}>Visual comparison requires two unexpired captures. Open each report to capture missing previews.</Alert>}<Typography variant="h6">Search checks · earlier → current</Typography>
  {current.map(c=>{const prior=before.find(b=>b.name===c.name&&b.url===c.url);return <Box key={c.url+c.name} sx={{...row,py:1,borderBottom:1,borderColor:'divider'}}><Box>{c.name}<Typography variant="caption" display="block">{c.url}</Typography></Box><Typography color={!prior||prior.status===c.status?'text.secondary':c.status==='pass'?'success.main':'warning.main'}>{prior?.status||'Unchecked'} → {c.status}</Typography></Box>})}

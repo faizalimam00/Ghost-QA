@@ -1,3 +1,4 @@
+import {ReportActions} from '../components/ReportActions';
 import {CloudReport} from './CloudReport';
 import { SeoReport } from '../components/SeoReport';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
@@ -417,13 +418,13 @@ export function ScanDetailPage() {
         </Box>
 
         <Stack direction="row" spacing={1} flexWrap="wrap">
-          <Button disabled={isHtmlAudit} variant="contained" startIcon={<Sparkles size={15} />} onClick={openConsolidatedModal}>
+          <Button disabled={isHtmlAudit||scan.mode!=="deep"} variant="contained" startIcon={<Sparkles size={15} />} onClick={openConsolidatedModal}>
             Fix My Website Prompt
           </Button>
           <Button variant="outlined" startIcon={<RefreshCw size={15} />} onClick={() => rescanMutation.mutate()}>
             Rescan
           </Button>
-          <Button disabled={isHtmlAudit} variant="outlined" startIcon={<Download size={15} />} component="a" href={isHtmlAudit ? undefined : `/api/v1/scans/${scan.id}/export/pdf`}>
+          {scan.mode==="deep"&&<ReportActions scan={scan}/>}<Button disabled={isHtmlAudit} variant="outlined" startIcon={<Download size={15} />} component="a" href={isHtmlAudit ? undefined : `/api/v1/scans/${scan.id}/export/pdf`}>
             PDF
           </Button>
           <Button variant="outlined" component="a" href={`/api/v1/scans/${scan.id}/export/html`}>
@@ -471,7 +472,7 @@ export function ScanDetailPage() {
           <Tab disabled={isHtmlAudit} label={`Visual Issue Inspector (${scan.issues.length})`} />
           <Tab disabled={isHtmlAudit} label="Report, Performance & Site Map" />
           <Tab disabled={isHtmlAudit} label="Regression Diff" />
-          <Tab label="SEO & discovery" />
+          <Tab disabled={scan.mode!=="deep"} label="SEO & discovery" />
         </Tabs>
       </Box>
 
@@ -814,7 +815,7 @@ export function ScanDetailPage() {
                     variant="outlined"
                     startIcon={<Sparkles size={14} />}
                     onClick={() => aiAnalyzeIssueMutation.mutate(activeIssue.id)}
-                    disabled={aiAnalyzeIssueMutation.isPending}
+                    disabled={scan.mode!=="deep"||aiAnalyzeIssueMutation.isPending}
                   >
                     {aiAnalyzeIssueMutation.isPending ? 'Analyzing with AI...' : 'Analyze Root Cause & Enhance Prompt with AI'}
                   </Button>
@@ -834,7 +835,7 @@ export function ScanDetailPage() {
                       fullWidth
                       variant="contained"
                       startIcon={copiedIssueId === activeIssue.id ? <Check size={15} /> : <Copy size={15} />}
-                      onClick={() => handleCopyIssuePrompt(activeIssue)}
+                      disabled={scan.mode!=="deep"} onClick={() => handleCopyIssuePrompt(activeIssue)}
                     >
                       {copiedIssueId === activeIssue.id ? 'Copied Prompt' : 'Copy AI Fix Prompt'}
                     </Button>
