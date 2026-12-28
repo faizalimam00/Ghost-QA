@@ -12,7 +12,7 @@ import type {ScanSummary,ScanDetail} from '../types/api';
 import './overview.css';
 
 type Row=ScanSummary & {quality_reviews?:number;reviews?:number};
-type Summary={metrics:{total_websites:number;completed_scans:number;checks?:number;quality_reviews?:number;reviews?:number;storage?:number;captures?:number;open_issues?:number;critical_issues?:number};recent_scans:Row[]};
+type Summary={metrics:{total_websites:number;completed_scans:number;checks?:number;quality_reviews?:number;reviews?:number;capture_unlimited?:boolean;storage?:number;captures?:number;open_issues?:number;critical_issues?:number};recent_scans:Row[]};
 const active=(s:Row)=>s.status==='running'||s.status==='queued';
 const date=(d:string)=>new Date(d).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
@@ -48,7 +48,7 @@ export function DashboardPage(){
  <section className="overview-health"><span>{htmlAudit?'SEO checks passed':'Recent average quality score'}</span><strong>{htmlAudit?(pct===null?'—':pct+'%'):(average===null?'—':average+'/100')}</strong><div className="meter"><i style={{width:(htmlAudit?pct||0:average||0)+'%'}}/></div><small>{htmlAudit?(m.checks?format(m.checks-(m.reviews||0))+' of '+format(m.checks)+' checks passed':'No completed SEO checks'):(scores.length?scores.length+' scored recent audits':'No scored audits')}</small></section>
  <section><span><Globe2 size={16}/> Websites</span><strong>{format(m.total_websites)}</strong><Link to="/app/projects">Manage projects <ArrowUpRight size={14}/></Link></section>
  <section><span><ScanLine size={16}/> Completed audits</span><strong>{format(m.completed_scans)}</strong><Link to="/app/scans">Scan history <ArrowUpRight size={14}/></Link></section>
- <section><span>{htmlAudit?<Camera size={16}/>:<ShieldAlert size={16}/>} {htmlAudit?'Preview storage':'Open issues'}</span><strong>{htmlAudit?(m.storage===undefined?'—':(m.storage/1000000).toFixed(2)+' MB'):format(m.open_issues)}</strong><small>{htmlAudit?format(m.captures)+' sets · 10 MB limit':format(m.critical_issues)+' critical issues'}</small></section>
+ <section><span>{htmlAudit?<Camera size={16}/>:<ShieldAlert size={16}/>} {htmlAudit?'Preview storage':'Open issues'}</span><strong>{htmlAudit?(m.storage===undefined?'—':(m.storage/1000000).toFixed(2)+' MB'):format(m.open_issues)}</strong><small>{htmlAudit?format(m.captures)+(m.capture_unlimited?' sets · development':' sets · 10 MB limit'):format(m.critical_issues)+' critical issues'}</small></section>
  </div>
  {rows.some(active)&&<Paper className="active-scans" sx={{p:2}}><Stack direction="row" alignItems="center" gap={1}><Activity size={18}/><h2>Active scans</h2></Stack>{rows.filter(active).map(s=><Box key={s.id} sx={{mt:2}}><div className="overview-row"><Link to={'/app/scans/'+s.id}>{s.target_url}</Link><StatusBadge status={s.status}/></div><LinearProgress aria-label={'Scan '+s.status} sx={{mt:1}}/><Typography variant="caption" color="text.secondary">{s.pages_tested} pages tested · {s.checks_completed} checks recorded</Typography></Box>)}</Paper>}
  <ReleaseReview runs={rows} start={()=>setOpen(true)}/>

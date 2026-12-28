@@ -22,7 +22,6 @@ import {
   BookOpen,
   Code2,
   Search,
-  ShieldCheck,
   Bot,
   FlaskConical,
   FolderKanban,
@@ -32,6 +31,7 @@ import {
   Moon,
   Plus,
   Sun,
+  ShieldCheck,
 } from 'lucide-react';
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../services/api';
@@ -51,19 +51,24 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, setUser, themeMode, toggleTheme, htmlAudit } = useAppStore();
+  const { user, setUser, themeMode, toggleTheme, htmlAudit, googleOAuth, googleOnly } = useAppStore();
   const tokens = DESIGN_TOKENS[themeMode];
 
   const navItems = [
     { label: 'Dashboard', path: '/app', icon: <LayoutDashboard size={17} strokeWidth={1.6} /> },
     { label: 'Projects', path: '/app/projects', icon: <FolderKanban size={17} strokeWidth={1.6} /> },
     { label: 'Scans', path: '/app/scans', icon: <Activity size={17} strokeWidth={1.6} /> },
+
+    { label: 'Privacy policy generator', path: '/app/privacy', icon: <BookOpen size={17} /> },
+    { label: 'Discovery toolkit', path: '/app/robots', icon: <Code2 size={17} /> },
+    { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
+    { label: 'AI Providers', path: '/app/settings/ai', icon: <Bot size={17} strokeWidth={1.6} /> },
+    { label: 'AI analysis', path: '/app/ai', icon: <Bot size={17} /> },
+    { label: 'API & tokens', path: '/app/api-reference', icon: <Code2 size={17} /> },
+    ...(user?.role==='superadmin'?[{label:'Superadmin',path:'/app/admin',icon:<ShieldCheck size={17}/>}]:[]),
     { label: 'Security', path: '/app/security', icon: <ShieldCheck size={17} /> },
     { label: 'SEO & discovery', path: '/app/seo', icon: <Search size={17} /> },
-    { label: 'robots.txt generator', path: '/app/robots', icon: <Code2 size={17} /> },
-    { label: 'Testing Lab', path: '/app/lab', icon: <FlaskConical size={17} strokeWidth={1.6} /> },
     { label: 'AI Studio', path: '/app/ai-studio', icon: <Bot size={17} strokeWidth={1.6} /> },
-    { label: 'API reference', path: '/app/api-reference', icon: <Code2 size={17} /> },
     { label: 'Docs & Guides', path: '/app/docs', icon: <BookOpen size={17} strokeWidth={1.6} /> },
   ];
 
@@ -116,8 +121,9 @@ export function AppLayout() {
         </Button>
       </Box>
 
+      {googleOAuth&&!googleOnly&&user?.auth_provider==='password'&&<Box sx={{mx:2,mb:1,p:1.5,border:'1px solid',borderColor:'divider',borderRadius:2}}><Typography variant="caption" color="text.secondary">Keep your workspace when Google-only sign-in launches. Connect the same email using Google.</Typography><Button component="a" href="/api/v1/auth/google/start?link=1" size="small" fullWidth sx={{mt:.5}}>Connect Google</Button></Box>}
       <List sx={{ px: 1.25, flex: 1 }}>
-        {navItems.filter(item => !htmlAudit || !["/app/lab", "/app/settings/ai"].includes(item.path)).map((item) => {
+        {navItems.filter(item => htmlAudit ? item.path!=="/app/settings/ai" : item.path!=="/app/ai").map((item) => {
           const active =
             item.path === '/app'
               ? location.pathname === '/app'

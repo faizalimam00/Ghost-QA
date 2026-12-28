@@ -6,6 +6,9 @@ interface AppState {
   user: User | null;
   authChecked: boolean;
   htmlAudit: boolean;
+  googleOAuth: boolean;
+  googleOnly: boolean;
+  setGoogleAuth: (googleOAuth: boolean, googleOnly: boolean) => void;
   setHtmlAudit: (enabled: boolean) => void;
   themeMode: ThemeMode;
   pendingUrl: string;
@@ -21,6 +24,9 @@ export const useAppStore = create<AppState>((set) => ({
   user: null,
   authChecked: false,
   htmlAudit: false,
+  googleOAuth: false,
+  googleOnly: false,
+  setGoogleAuth: (googleOAuth, googleOnly) => set({googleOAuth,googleOnly}),
   setHtmlAudit: (htmlAudit) => set({htmlAudit}),
   themeMode: savedTheme,
   pendingUrl: localStorage.getItem('ghostqa_pending_url') || '',

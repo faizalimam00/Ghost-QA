@@ -1,10 +1,10 @@
 import type {Plugin} from 'vite';
 const pages=[
- ['','Website QA and technical SEO','Catch bugs before launch.','Check desktop and mobile layouts, review search visibility and compare releases with GhostQA.'],
+ ['','Website QA and technical SEO','Catch bugs before launch.','Deep website audits, technical SEO, security observations and AI-assisted repair prompts in one connected workspace.'],
  ['docs','Scanning guides','GhostQA documentation','Learn how to run a scan, review browser previews, interpret quality checks and verify fixes against a previous release.'],
  ['api-reference','API reference','GhostQA API reference','Use the GhostQA REST API to create projects, schedule a scan from your deployment workflow and export its findings.'],
  ['robots','robots.txt generator','Generate a robots.txt file','Create crawl rules for a public site and include your sitemap. Review the file before publishing it at the domain root.'],
- ['pricing','Pricing','Contact us at business@superagento.in','Contact the GhostQA team at business@superagento.in for pricing.']
+ ['pricing','Pricing','Flexible scan plans','GhostQA pricing: ₹199 for 10 scans, ₹399 for 25 scans and ₹1,999 for unlimited scans. Email faizalimam001@gmail.com to confirm access terms.']
 ];
 // Build snapshots from the final Vite entry so every route shares the same hashed scripts.
 export function publicPages():Plugin{

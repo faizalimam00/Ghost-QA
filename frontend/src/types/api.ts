@@ -3,6 +3,7 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  auth_provider?: 'google' | 'password';
   created_at: string;
 }
 
@@ -162,6 +163,8 @@ export interface ScanDetail extends ScanSummary {
     methodology?: string;
   };
   summary: {
+    domain?: Array<{type:string;status:string;records:string[]}>|null;
+    http_outcomes?: Array<{url:string;status:number|null;finalUrl:string|null;redirects:number}>;
     site_map_edges?: Array<{ from: string; to: string; source: string }>;
     ai_executive_summary?: string;
     ai_top_priorities?: string[];
